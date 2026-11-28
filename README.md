@@ -30,7 +30,9 @@ You may join the discord community by clicking the invite link on the discord ba
 
 ## Status
 
-Work in progress.
+Early days. The API has stabilized.
+
+Yet it needs its first consumer (`github.com/go-swagger/go-swagger`) to be wired against it. This may incur a few minor changes to the API.
 
 ## Import this library in your project
 
@@ -42,21 +44,39 @@ go get github.com/go-openapi/codegen/{module}
 
 `go-openapi/codegen` exposes a collection of code generation tools and utilities.
 
-* formatting: go code formatting,  including imports resolution and go.mod formatting
-* funcmaps: useful pre-assembled funcmaps
-* genapp: a composable app-generator to build clean, formatted go code
-* gentesting: tools to test generated code from their behavior and desired properties
-* mangling: name mangling utilities to produce clean go identifiers
-* templates-repo: a repository to cache templates with a unified namespace
+* `formatting`: go code formatting,  including imports resolution and go.mod formatting
+* `funcmaps`: useful pre-assembled funcmaps
+* `genapp`: a composable app-generator to build clean, formatted go code
+* `gentesting`: tools to test generated code from their behavior and desired properties
+* `mangling`: name mangling utilities to produce clean go identifiers (this is the successor of `github.com/go-openapi/swag/mangling`)
+* `templates-repo`: a repository to cache templates with a unified namespace
+  (this is the successor of `github.com/go-swagger/go-swagger/generator/internal/templates-repo`)
 
 ---
 
 ## Dependencies
 
 The root module `github.com/go-openapi/codegen` at the repo level maintains a few
-dependencies outside of the standard library.
+dependencies outside of the standard library and `golang.org` packages:
 
-TBD
+* `github.com/go-openapi/inflect`: a pluralizer for English words - we'll eventually transfer this functionality in `mangling`
+* `github.com/go-openapi/swag/conv`: go-openapi's type conversion utilities
+* `github.com/go-openapi/swag/pools`: go-openapi's memory pooling utilities
+* `github.com/go-openapi/testify/v2`: go-openapi's test assertion library, a fork of `stretchr/testify`
+
+### Runtime dependencies
+
+* package `genapp` calls go commands such as `go mod tidy` and requires a go compiler installed
+  to support all features.
+
+### Optional dependencies
+
+* importing `github.com/go-openapi/codegen/formatting/enable/gofumpt` imports `gofumpt` so formatting
+  may apply its rules (stricter than the standard `gofmt`).
+
+### Test or internal usage only
+
+* `mangling/ucd`: our internal tables for unicode transliteration, maintained from the standard unicode tables
 
 ---
 
@@ -70,7 +90,20 @@ More general guidelines are available [here][contributing-doc-site].
 
 ## Roadmap
 
-TODO
+* `go-swagger` to be the first consumer of this library, which is intended to support code-generation first apps.
+
+* `mangling`: stable API.
+  * Next: backport a reduced version of `inflect` to support English pluralization of single words.
+  * _Future/Maybe_ - Leads for future enhancements, but no immediat plans:
+    * improve unicode transliteration (greek is not bad, but cyrillic is not really good)
+    * unicode transliteration for CJK Han and Korean Hangul (help needed)
+    * kit to build custom transformers
+
+* `formatting`: stable API. No immediate plans.
+* `funcmaps`: stable API. New funcmap bundles to be added, possibly the current go-swagger one.
+* `genapp`: stable API. No immediate plans.
+* `templates-repo`: stable API. No immediate plans.
+* [] `gentesting`: test utilities to runn blackbox tests on generated code. New library to be added.
 
 ## Change log
 
