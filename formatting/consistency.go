@@ -27,9 +27,14 @@ import (
 // may not be real, since either package may declare something no rule reading the path produces, so
 // those records are marked [ImportCollision] and the caller decides.
 //
+// [WithPackagesUnderSeveralNames] lifts the first check. The second stays, since that code never
+// compiles.
+//
 // One error names every mismatch, separated by "; ", so a template with three bad imports is fixed in
 // one pass.
-func checkImports(report *ImportsReport, forced bool) error {
+func checkImports(report *ImportsReport, o options) error {
+	forced := o.forcePruning
+
 	namesOf := make(map[string][]string) // import path -> the names bound to it
 	pathsOf := make(map[string][]string) // name -> the import paths bound to it
 	guessed := make(map[string]bool)     // names that came from a guess
@@ -52,7 +57,7 @@ func checkImports(report *ImportsReport, forced bool) error {
 
 	for _, importPath := range slices.Sorted(maps.Keys(namesOf)) {
 		names := namesOf[importPath]
-		if len(names) <= 1 {
+		if len(names) <= 1 || o.severalNames {
 			continue
 		}
 
