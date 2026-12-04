@@ -562,26 +562,57 @@ func TestScoping(t *testing.T) {
 // TestCollision covers what a repository cannot tell apart, and what it takes as an override.
 // Overriding is declaring the same address again; two addresses answering to one reference is not.
 func TestCollision(t *testing.T) {
-	t.Run("should refuse two assets of a directory declaring the same define", func(t *testing.T) {
-		_, err := New(FromFS(fstest.MapFS{
-			"one.gotmpl": {Data: []byte(`{{define "shared"}}FROM-ONE{{end}}`)},
-			"two.gotmpl": {Data: []byte(`{{define "shared"}}FROM-TWO{{end}}`)},
+	t.Run("should keep the defines of one bare name that assets of a directory declare", func(t *testing.T) {
+		r, err := New(FromFS(fstest.MapFS{
+			"one.gotmpl": {Data: []byte(`{{define "shared"}}FROM-ONE{{end}}one=[{{template "shared"}}]`)},
+			"two.gotmpl": {Data: []byte(`{{define "shared"}}FROM-TWO{{end}}two=[{{template "shared"}}]`)},
 		}, ""))
+		require.NoError(t, err)
 
-		require.Error(t, err)
-		assert.ErrorIs(t, err, ErrTemplateRepo)
-		assert.ErrorContains(t, err, `both declare "shared"`)
+		// each asset reaches its own define first, so neither reference is ambiguous
+		assert.Equal(t, "one=[FROM-ONE]", render(t, r, "one"))
+		assert.Equal(t, "two=[FROM-TWO]", render(t, r, "two"))
+		assert.Equal(t, "FROM-ONE", render(t, r, "oneShared"))
+		assert.Equal(t, "FROM-TWO", render(t, r, "twoShared"))
 	})
 
-	t.Run("should refuse it across sources too, an address being no layer's to take", func(t *testing.T) {
-		_, err := New(
-			FromFS(fstest.MapFS{"one.gotmpl": {Data: []byte(`{{define "shared"}}FROM-ONE{{end}}`)}}, ""),
-			FromFS(fstest.MapFS{"two.gotmpl": {Data: []byte(`{{define "shared"}}FROM-TWO{{end}}`)}}, ""),
-		)
+	for _, layout := range []struct {
+		name    string
+		sources []Option
+	}{
+		{
+			name: "in one source",
+			sources: []Option{FromFS(fstest.MapFS{
+				"one.gotmpl":    {Data: []byte(`{{define "shared"}}FROM-ONE{{end}}`)},
+				"two.gotmpl":    {Data: []byte(`{{define "shared"}}FROM-TWO{{end}}`)},
+				"caller.gotmpl": {Data: []byte(`[{{template "shared"}}]`)},
+			}, "")},
+		},
+		{
+			name: "across sources",
+			sources: []Option{
+				FromFS(fstest.MapFS{"one.gotmpl": {Data: []byte(`{{define "shared"}}FROM-ONE{{end}}`)}}, ""),
+				FromFS(fstest.MapFS{"two.gotmpl": {Data: []byte(`{{define "shared"}}FROM-TWO{{end}}`)}}, ""),
+				FromTemplate("caller.gotmpl", []byte(`[{{template "shared"}}]`)),
+			},
+		},
+		{
+			name: "from a subdirectory",
+			sources: []Option{FromFS(fstest.MapFS{
+				"one.gotmpl":         {Data: []byte(`{{define "shared"}}FROM-ONE{{end}}`)},
+				"two.gotmpl":         {Data: []byte(`{{define "shared"}}FROM-TWO{{end}}`)},
+				"deep/caller.gotmpl": {Data: []byte(`[{{template "shared"}}]`)},
+			}, "")},
+		},
+	} {
+		t.Run("should refuse a reference matching the defines of several assets, "+layout.name, func(t *testing.T) {
+			_, err := New(layout.sources...)
 
-		require.Error(t, err)
-		assert.ErrorContains(t, err, `both declare "shared"`)
-	})
+			require.Error(t, err)
+			assert.ErrorIs(t, err, ErrTemplateRepo)
+			assert.ErrorContains(t, err, `refers to "shared", declared by "one" and "two" in the root`)
+		})
+	}
 
 	t.Run("should let a define of another directory carry the same name", func(t *testing.T) {
 		r, err := New(FromFS(fstest.MapFS{

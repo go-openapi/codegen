@@ -61,6 +61,10 @@ func (d declared) isDefine() bool { return d.bare != "" }
 // a reference matches either a template addressed under that level, by the key of the path
 // relative to it, or a "define" of an asset sitting directly in it, by its bare name. The first
 // match wins, so the nearest scope shadows the ones outside it.
+//
+// Several assets of one directory may declare a "define" of the same bare name. Their full names
+// differ, and [Repository.Get] reaches each one. Only a reference by that bare name, from a scope
+// where no nearer template answers it, matches more than one: resolve returns an error for it.
 type addressSpace struct {
 	// byPath holds every template the repository declares.
 	byPath map[string]*declared
@@ -69,18 +73,22 @@ type addressSpace struct {
 	// template at that path.
 	relative map[string]map[string]string
 
-	// siblings maps, per directory, the bare name of a "define" onto the template it declares.
-	// Only the assets sitting directly in that directory contribute to it.
-	siblings map[string]map[string]*declared
+	// siblings maps, per directory, the bare name of a "define" onto the templates declaring it,
+	// in lexical order of their addresses. Only the assets sitting directly in that directory
+	// contribute to it. A bare name with more than one entry is ambiguous there.
+	siblings map[string]map[string][]*declared
 }
 
-// newAddressSpace indexes the declarations by scope, and reports any two that a single reference
-// would match at the same scope.
+// newAddressSpace indexes the declarations by scope, and reports any two templates addressed by the
+// same relative path under one scope.
+//
+// Two defines of one bare name in a directory are no error here: resolve reports them when a
+// reference uses that name.
 func newAddressSpace(declarations map[string]*declared) (addressSpace, error) {
 	space := addressSpace{
 		byPath:   declarations,
 		relative: make(map[string]map[string]string, len(declarations)),
-		siblings: make(map[string]map[string]*declared, len(declarations)),
+		siblings: make(map[string]map[string][]*declared, len(declarations)),
 	}
 
 	var ambiguous []string
@@ -113,19 +121,12 @@ func newAddressSpace(declarations map[string]*declared) (addressSpace, error) {
 			directory = ""
 		}
 
-		bare := TemplateName(item.bare)
-		if taken, found := space.siblings[directory][bare]; found && taken.key != item.key {
-			ambiguous = append(ambiguous, fmt.Sprintf(
-				"%q and %q both declare %q in %s", taken.owner, item.owner, item.bare,
-				scopeName(directory)))
-
-			continue
-		}
-
 		if space.siblings[directory] == nil {
-			space.siblings[directory] = make(map[string]*declared)
+			space.siblings[directory] = make(map[string][]*declared)
 		}
-		space.siblings[directory][bare] = item
+
+		bare := TemplateName(item.bare)
+		space.siblings[directory][bare] = append(space.siblings[directory][bare], item)
 	}
 
 	if len(ambiguous) > 0 {
@@ -138,26 +139,37 @@ func newAddressSpace(declarations map[string]*declared) (addressSpace, error) {
 
 // resolve names the template a reference held by another one addresses.
 //
-// A scope may answer a reference in two ways at once, as the template addressed by a relative path
-// and as a "define" of the same bare name. resolve returns an error there, and picks neither.
+// A scope may answer a reference in two ways at once: as the template addressed by a relative path
+// and as a "define" of the same bare name, or as defines of that name in several assets. resolve
+// returns an error there, and picks none.
 func (a addressSpace) resolve(from, reference string) (string, bool, error) {
 	wanted := TemplateName(reference)
 
 	for _, scope := range scopesOf(from) {
 		addressed, byAddress := a.relative[scope][wanted]
-		sibling, byName := a.siblings[scope][wanted]
+		defines := a.siblings[scope][wanted]
 
 		switch {
-		case byAddress && byName && addressed != sibling.key:
+		case len(defines) > 1:
+			owners := make([]string, 0, len(defines))
+			for _, define := range defines {
+				owners = append(owners, fmt.Sprintf("%q", define.owner))
+			}
+
+			return "", false, fmt.Errorf(
+				"%q refers to %q, declared by %s in %s: %w",
+				from, reference, strings.Join(owners, " and "), scopeName(scope), ErrTemplateRepo)
+
+		case byAddress && len(defines) == 1 && addressed != defines[0].key:
 			return "", false, fmt.Errorf(
 				"%q refers to %q, which is both the template addressed %q and the %q declared by %q, in %s: %w",
-				from, reference, addressed, sibling.bare, sibling.owner, scopeName(scope), ErrTemplateRepo)
+				from, reference, addressed, defines[0].bare, defines[0].owner, scopeName(scope), ErrTemplateRepo)
 
 		case byAddress:
 			return addressed, true, nil
 
-		case byName:
-			return sibling.key, true, nil
+		case len(defines) == 1:
+			return defines[0].key, true, nil
 		}
 	}
 
