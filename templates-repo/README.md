@@ -203,10 +203,15 @@ From `client/swagger.gotmpl`, only the last one works. `client/` encloses none o
 so nothing there is in reach except by name. A define never travels beyond the directory holding
 it, so one set cannot capture another set's macro.
 
-The repository reports an error for two situations rather than guessing:
+The repository returns an error for a reference it cannot settle:
 
 * one name matching both a template addressed under a level and a define of that level
-* two assets of a directory declaring the same bare name
+* one name matching the defines of several assets of a directory
+
+Assets of one directory may declare defines of the same bare name. Each asset reaches its own
+first, and every one stays reachable by its full name: `server/one.gotmpl` and
+`server/two.gotmpl` may both declare `{{ define "target" }}`, as `serverOneTarget` and
+`serverTwoTarget`. Only a reference to `"target"` from elsewhere in `server/` fails.
 
 The build resolves every reference once, writing the name it addresses into the parse tree, so
 nothing is resolved again while a template runs.
