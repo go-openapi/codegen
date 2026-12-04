@@ -16,6 +16,7 @@ type (
 		goFumpt         bool
 		forcePruning    bool
 		simplifyAliases bool
+		severalNames    bool
 	}
 )
 
@@ -126,6 +127,24 @@ func WithResolvedImports(names map[string]string) Option {
 func WithSimplifiedImportAliases() Option {
 	return func(o options) options {
 		o.simplifyAliases = true
+
+		return o
+	}
+}
+
+// WithPackagesUnderSeveralNames accepts a package imported under more than one name.
+//
+//	import (
+//		"example.com/fred"
+//		alternate "example.com/fred"
+//	)
+//
+// Go compiles this, and by default [Format] rejects it with [ErrInconsistentImports]. Pass this option
+// when the names come from input the generator does not control, such as type mappings in a
+// specification, and each name must stay as written. A name bound to two packages is still rejected.
+func WithPackagesUnderSeveralNames() Option {
+	return func(o options) options {
+		o.severalNames = true
 
 		return o
 	}

@@ -112,7 +112,7 @@ func format(w io.Writer, src []byte, opts ...Option) (*ImportsReport, error) {
 
 	report := newImportsReport(bindings, file, used)
 
-	if err := checkImports(report, o.forcePruning); err != nil {
+	if err := checkImports(report, o); err != nil {
 		return report, fmt.Errorf("%w: %w", err, ErrFormat)
 	}
 

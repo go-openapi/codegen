@@ -82,3 +82,63 @@ func TestConsistentImports(t *testing.T) {
 		assert.NotContains(t, out, "rand", "both imports go, so the collision goes with them")
 	})
 }
+
+func TestPackagesUnderSeveralNames(t *testing.T) {
+	t.Parallel()
+
+	t.Run("should keep a package imported under two names", func(t *testing.T) {
+		t.Parallel()
+
+		for _, opts := range [][]formatting.Option{
+			{formatting.WithPackagesUnderSeveralNames()},
+			{formatting.WithPackagesUnderSeveralNames(), formatting.WithForceImportsPruning()},
+		} {
+			var out bytes.Buffer
+			report, err := formatting.Format(&out, []byte(source(t, "inconsistent/one-package-two-names")), opts...)
+			require.NoError(t, err)
+
+			assert.Contains(t, out.String(), "\t\"bytes\"\n")
+			assert.Contains(t, out.String(), "\tb \"bytes\"\n")
+			assert.False(t, report.HasImportsInDoubt(), "neither name is in doubt")
+		}
+	})
+
+	t.Run("should keep a guessed name beside an alias under forced pruning", func(t *testing.T) {
+		t.Parallel()
+
+		const src = `package p
+
+import (
+	"example.com/fred"
+	alternate "example.com/fred"
+)
+
+var (
+	_ fred.T
+	_ alternate.T
+)
+`
+		var out bytes.Buffer
+		_, err := formatting.Format(&out, []byte(src),
+			formatting.WithPackagesUnderSeveralNames(),
+			formatting.WithForceImportsPruning(),
+		)
+		require.NoError(t, err)
+		assert.Contains(t, out.String(), `alternate "example.com/fred"`)
+		assert.Contains(t, out.String(), "\t\"example.com/fred\"\n")
+	})
+
+	t.Run("should still reject a name bound to two packages", func(t *testing.T) {
+		t.Parallel()
+
+		var out bytes.Buffer
+		_, err := formatting.Format(&out, []byte(source(t, "inconsistent/several-mismatches")),
+			formatting.WithPackagesUnderSeveralNames(),
+		)
+
+		require.ErrorIs(t, err, formatting.ErrInconsistentImports)
+		assert.NotContains(t, err.Error(), `the package "bytes"`)
+		assert.Contains(t, err.Error(), `the name "rand" is bound to 2 packages`)
+		assert.Contains(t, err.Error(), `the name "x" is bound to 2 packages`)
+	})
+}
