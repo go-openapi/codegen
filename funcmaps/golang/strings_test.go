@@ -16,7 +16,7 @@ func TestStringsMap(t *testing.T) {
 
 	m := stringsBase()
 
-	const expectedSymbols = 10
+	const expectedSymbols = 12
 	t.Run(fmt.Sprintf("stringsBase should contain %d functions", expectedSymbols), func(*testing.T) {
 		require.Len(t, m, expectedSymbols)
 	})
@@ -31,8 +31,10 @@ func TestStringsMap(t *testing.T) {
 			"json",
 			"pluralizeFirstWord",
 			"prettyjson",
+			"split",
 			"stringContains",
 			"trimSpace",
+			"upper",
 		}
 		for _, symbol := range symbols {
 			assert.MapContainsT(t, m, symbol)
@@ -99,5 +101,22 @@ func TestPluralizeFirstWord(t *testing.T) {
 		assert.EqualT(t, "ponies of the round table", pluralizeFirstWord("pony of the round table"))
 		assert.EqualT(t, "dwarves", pluralizeFirstWord("dwarf"))
 		assert.EqualT(t, "", pluralizeFirstWord(""))
+	})
+}
+
+func TestSplit(t *testing.T) {
+	t.Parallel()
+
+	t.Run("should key the parts as sprig does", func(t *testing.T) {
+		t.Parallel()
+
+		assert.Equal(t, map[string]string{"_0": "pkg", "_1": "Type"}, split(".", "pkg.Type"))
+		assert.Equal(t, map[string]string{"_0": "Type"}, split(".", "Type"))
+	})
+
+	t.Run("should index a part from a template", func(t *testing.T) {
+		t.Parallel()
+
+		assert.EqualT(t, "pkg TYPE", render(t, `{{ (split "." .)._0 }} {{ upper (split "." .)._1 }}`, "pkg.Type"))
 	})
 }

@@ -5,11 +5,13 @@ package golang
 
 import (
 	"maps"
+	"strings"
 	"testing"
 	"text/template"
 
 	"github.com/go-openapi/codegen/mangling"
 	"github.com/go-openapi/testify/v2/assert"
+	"github.com/go-openapi/testify/v2/require"
 )
 
 func TestFuncMap(t *testing.T) {
@@ -70,4 +72,23 @@ func TestFuncMap(t *testing.T) {
 			assert.MapContainsTf(t, fm, key, "expected funcmap key %q", key)
 		}
 	})
+}
+
+func TestHumanForms(t *testing.T) {
+	t.Parallel()
+
+	assert.EqualT(t, "get HTTP status / Get HTTP status",
+		render(t, `{{ humanize . }} / {{ sentence . }}`, "getHTTPStatus"))
+}
+
+func render(t *testing.T, text string, data any) string {
+	t.Helper()
+
+	tpl, err := template.New("test").Funcs(FuncMap(mangling.MakeGoMangler())).Parse(text)
+	require.NoError(t, err)
+
+	var b strings.Builder
+	require.NoError(t, tpl.Execute(&b, data))
+
+	return b.String()
 }
