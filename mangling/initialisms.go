@@ -20,6 +20,7 @@ func DefaultInitialisms() []string {
 		"ACL",
 		"API",
 		"ASCII",
+		"CIDR",
 		"CPU",
 		"CSS",
 		"DNS",

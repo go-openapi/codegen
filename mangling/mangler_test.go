@@ -203,6 +203,7 @@ func testMangler(m mangler, mode testMode, tc manglerTestCase) func(*testing.T) 
 			testedSnake,
 			testedKebab,
 			testedHuman,
+			testedSentence,
 			testedTitle,
 			testedAllCaps,
 		}
@@ -229,6 +230,7 @@ type mangler interface {
 	Snakize(str string) string
 	Kebabize(str string) string
 	Humanize(str string) string
+	Sentence(str string) string
 	Titleize(str string) string
 	AllCaps(str string) string
 }
@@ -247,6 +249,8 @@ func (tc testedCasing) MethodFor(m mangler) func(string) string {
 		return m.Kebabize
 	case testedHuman:
 		return m.Humanize
+	case testedSentence:
+		return m.Sentence
 	case testedTitle:
 		return m.Titleize
 	case testedAllCaps:
@@ -273,13 +277,14 @@ func (tc testedCasing) MethodFor(m mangler) func(string) string {
 }
 
 const (
-	testedPascal  testedCasing = "pascal"
-	testedCamel   testedCasing = "camel"
-	testedSnake   testedCasing = "snake"
-	testedKebab   testedCasing = "kebab"
-	testedHuman   testedCasing = "human"
-	testedTitle   testedCasing = "title"
-	testedAllCaps testedCasing = "all-caps"
+	testedPascal   testedCasing = "pascal"
+	testedCamel    testedCasing = "camel"
+	testedSnake    testedCasing = "snake"
+	testedKebab    testedCasing = "kebab"
+	testedHuman    testedCasing = "human"
+	testedSentence testedCasing = "sentence"
+	testedTitle    testedCasing = "title"
+	testedAllCaps  testedCasing = "all-caps"
 
 	// go-specifics
 	testedGoUnexported testedCasing = "go-unexported"
@@ -312,13 +317,14 @@ func manglerTestCases() iter.Seq[manglerTestCase] {
 			input: "sample text",
 			expected: func(_ testMode) map[testedCasing]string {
 				return map[testedCasing]string{
-					testedPascal:  "SampleText",
-					testedCamel:   "sampleText",
-					testedSnake:   "sample_text",
-					testedKebab:   "sample-text",
-					testedHuman:   "Sample text",
-					testedTitle:   "Sample Text",
-					testedAllCaps: "SAMPLE_TEXT",
+					testedPascal:   "SampleText",
+					testedCamel:    "sampleText",
+					testedSnake:    "sample_text",
+					testedKebab:    "sample-text",
+					testedHuman:    "sample text",
+					testedSentence: "Sample text",
+					testedTitle:    "Sample Text",
+					testedAllCaps:  "SAMPLE_TEXT",
 				}
 			},
 		},
@@ -327,13 +333,14 @@ func manglerTestCases() iter.Seq[manglerTestCase] {
 			input: "simple,punctuated ;list _ of -words",
 			expected: func(_ testMode) map[testedCasing]string {
 				return map[testedCasing]string{
-					testedPascal:  "SimplePunctuatedListOfWords",
-					testedCamel:   "simplePunctuatedListOfWords",
-					testedSnake:   "simple_punctuated_list_of_words",
-					testedKebab:   "simple-punctuated-list-of-words",
-					testedHuman:   "Simple punctuated list of words",
-					testedTitle:   "Simple Punctuated List Of Words",
-					testedAllCaps: "SIMPLE_PUNCTUATED_LIST_OF_WORDS",
+					testedPascal:   "SimplePunctuatedListOfWords",
+					testedCamel:    "simplePunctuatedListOfWords",
+					testedSnake:    "simple_punctuated_list_of_words",
+					testedKebab:    "simple-punctuated-list-of-words",
+					testedHuman:    "simple punctuated list of words",
+					testedSentence: "Simple punctuated list of words",
+					testedTitle:    "Simple Punctuated List Of Words",
+					testedAllCaps:  "SIMPLE_PUNCTUATED_LIST_OF_WORDS",
 				}
 			},
 		},
@@ -342,13 +349,14 @@ func manglerTestCases() iter.Seq[manglerTestCase] {
 			input: "simple#symbolic @list . of$ words",
 			expected: func(_ testMode) map[testedCasing]string {
 				return map[testedCasing]string{
-					testedPascal:  "SimpleHashSymbolicAtListDotOfDollarWords",
-					testedCamel:   "simpleHashSymbolicAtListDotOfDollarWords",
-					testedSnake:   "simple_hash_symbolic_at_list_dot_of_dollar_words",
-					testedKebab:   "simple-hash-symbolic-at-list-dot-of-dollar-words",
-					testedHuman:   "Simple hash symbolic at list dot of dollar words",
-					testedTitle:   "Simple Hash Symbolic At List Dot Of Dollar Words",
-					testedAllCaps: "SIMPLE_HASH_SYMBOLIC_AT_LIST_DOT_OF_DOLLAR_WORDS",
+					testedPascal:   "SimpleHashSymbolicAtListDotOfDollarWords",
+					testedCamel:    "simpleHashSymbolicAtListDotOfDollarWords",
+					testedSnake:    "simple_hash_symbolic_at_list_dot_of_dollar_words",
+					testedKebab:    "simple-hash-symbolic-at-list-dot-of-dollar-words",
+					testedHuman:    "simple hash symbolic at list dot of dollar words",
+					testedSentence: "Simple hash symbolic at list dot of dollar words",
+					testedTitle:    "Simple Hash Symbolic At List Dot Of Dollar Words",
+					testedAllCaps:  "SIMPLE_HASH_SYMBOLIC_AT_LIST_DOT_OF_DOLLAR_WORDS",
 				}
 			},
 		},
@@ -357,13 +365,14 @@ func manglerTestCases() iter.Seq[manglerTestCase] {
 			input: "simple 1 text 2",
 			expected: func(_ testMode) map[testedCasing]string {
 				return map[testedCasing]string{
-					testedPascal:  "Simple1Text2",
-					testedCamel:   "simple1Text2",
-					testedSnake:   "simple1_text2",
-					testedKebab:   "simple1-text2",
-					testedHuman:   "Simple1 text2",
-					testedTitle:   "Simple1 Text2",
-					testedAllCaps: "SIMPLE1_TEXT2",
+					testedPascal:   "Simple1Text2",
+					testedCamel:    "simple1Text2",
+					testedSnake:    "simple1_text2",
+					testedKebab:    "simple1-text2",
+					testedHuman:    "simple1 text2",
+					testedSentence: "Simple1 text2",
+					testedTitle:    "Simple1 Text2",
+					testedAllCaps:  "SIMPLE1_TEXT2",
 				}
 			},
 		},
@@ -372,13 +381,14 @@ func manglerTestCases() iter.Seq[manglerTestCase] {
 			input: "0simple 1 text 2",
 			expected: func(_ testMode) map[testedCasing]string {
 				return map[testedCasing]string{
-					testedPascal:  "0Simple1Text2",
-					testedCamel:   "0simple1Text2",
-					testedSnake:   "0_simple1_text2",
-					testedKebab:   "0-simple1-text2",
-					testedHuman:   "0 Simple1 text2",
-					testedTitle:   "0 Simple1 Text2",
-					testedAllCaps: "0_SIMPLE1_TEXT2",
+					testedPascal:   "0Simple1Text2",
+					testedCamel:    "0simple1Text2",
+					testedSnake:    "0_simple1_text2",
+					testedKebab:    "0-simple1-text2",
+					testedHuman:    "0 simple1 text2",
+					testedSentence: "0 Simple1 text2",
+					testedTitle:    "0 Simple1 Text2",
+					testedAllCaps:  "0_SIMPLE1_TEXT2",
 				}
 			},
 		},
@@ -390,25 +400,27 @@ func manglerTestCases() iter.Seq[manglerTestCase] {
 				if mode == testModeDefaultMangler {
 					// base Mangler: folding off, diacritics preserved
 					return map[testedCasing]string{
-						testedPascal:  "CaféCrème",
-						testedCamel:   "caféCrème",
-						testedSnake:   "café_crème",
-						testedKebab:   "café-crème",
-						testedHuman:   "Café crème",
-						testedTitle:   "Café Crème",
-						testedAllCaps: "CAFÉ_CRÈME",
+						testedPascal:   "CaféCrème",
+						testedCamel:    "caféCrème",
+						testedSnake:    "café_crème",
+						testedKebab:    "café-crème",
+						testedHuman:    "café crème",
+						testedSentence: "Café crème",
+						testedTitle:    "Café Crème",
+						testedAllCaps:  "CAFÉ_CRÈME",
 					}
 				}
 
 				// ASCII folding on (ASCII mode and GoMangler default)
 				return map[testedCasing]string{
-					testedPascal:  "CafeCreme",
-					testedCamel:   "cafeCreme",
-					testedSnake:   "cafe_creme",
-					testedKebab:   "cafe-creme",
-					testedHuman:   "Cafe creme",
-					testedTitle:   "Cafe Creme",
-					testedAllCaps: "CAFE_CREME",
+					testedPascal:   "CafeCreme",
+					testedCamel:    "cafeCreme",
+					testedSnake:    "cafe_creme",
+					testedKebab:    "cafe-creme",
+					testedHuman:    "cafe creme",
+					testedSentence: "Cafe creme",
+					testedTitle:    "Cafe Creme",
+					testedAllCaps:  "CAFE_CREME",
 				}
 			},
 		},
@@ -419,13 +431,14 @@ func manglerTestCases() iter.Seq[manglerTestCase] {
 				// Combining marks are never valid identifier runes, so they are stripped in EVERY mode (not only when ASCII folding
 				// is on) \u2014 the decomposed diacritics vanish regardless.
 				return map[testedCasing]string{
-					testedPascal:  "CafeCreme",
-					testedCamel:   "cafeCreme",
-					testedSnake:   "cafe_creme",
-					testedKebab:   "cafe-creme",
-					testedHuman:   "Cafe creme",
-					testedTitle:   "Cafe Creme",
-					testedAllCaps: "CAFE_CREME",
+					testedPascal:   "CafeCreme",
+					testedCamel:    "cafeCreme",
+					testedSnake:    "cafe_creme",
+					testedKebab:    "cafe-creme",
+					testedHuman:    "cafe creme",
+					testedSentence: "Cafe creme",
+					testedTitle:    "Cafe Creme",
+					testedAllCaps:  "CAFE_CREME",
 				}
 			},
 		},
@@ -436,25 +449,27 @@ func manglerTestCases() iter.Seq[manglerTestCase] {
 				if mode == testModeDefaultMangler {
 					// base Mangler: folding off, non-Latin scripts preserved
 					return map[testedCasing]string{
-						testedPascal:  "日本語Text",
-						testedCamel:   "日本語Text",
-						testedSnake:   "日本語_text",
-						testedKebab:   "日本語-text",
-						testedHuman:   "日本語 text",
-						testedTitle:   "日本語 Text",
-						testedAllCaps: "日本語_TEXT",
+						testedPascal:   "日本語Text",
+						testedCamel:    "日本語Text",
+						testedSnake:    "日本語_text",
+						testedKebab:    "日本語-text",
+						testedHuman:    "日本語 text",
+						testedSentence: "日本語 text",
+						testedTitle:    "日本語 Text",
+						testedAllCaps:  "日本語_TEXT",
 					}
 				}
 
 				// folding on: CJK ideographs have no phonetic name -> elided by the rune-name stage
 				return map[testedCasing]string{
-					testedPascal:  "Text",
-					testedCamel:   "text",
-					testedSnake:   "text",
-					testedKebab:   "text",
-					testedHuman:   "Text",
-					testedTitle:   "Text",
-					testedAllCaps: "TEXT",
+					testedPascal:   "Text",
+					testedCamel:    "text",
+					testedSnake:    "text",
+					testedKebab:    "text",
+					testedHuman:    "text",
+					testedSentence: "Text",
+					testedTitle:    "Text",
+					testedAllCaps:  "TEXT",
 				}
 			},
 		},

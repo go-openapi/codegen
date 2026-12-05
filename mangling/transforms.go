@@ -5,6 +5,7 @@ package mangling
 
 import (
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/go-openapi/codegen/mangling/numbers"
@@ -27,6 +28,8 @@ type TargetTransform struct {
 	restCasing   wordCasing   // casing of subsequent words
 	separator    string       // "", "_", "-", " ", "."
 	symbolPolicy symbolPolicy // drop | verbalize | keep
+
+	keepInitialisms bool // initialisms keep their canonical casing whatever the word casing (human-readable targets)
 }
 
 // MakeTargetTransform builds a custom [TargetTransform].
@@ -58,13 +61,22 @@ func WithSeparator(sep string) TargetOption {
 // Named after the form they produce.
 
 // TargetTitle produces space-separated tokens, each capitalized ("Title Case").
+//
+// Under the [GoMangler], initialisms keep their canonical casing, as in all three human-readable targets.
 func TargetTitle() TargetTransform {
-	return TargetTransform{firstCasing: casingTitle, restCasing: casingTitle, separator: " "}
+	return TargetTransform{firstCasing: casingTitle, restCasing: casingTitle, separator: " ", keepInitialisms: true}
 }
 
 // TargetSentence produces space-separated tokens, only the first capitalized ("Sentence case").
 func TargetSentence() TargetTransform {
-	return TargetTransform{firstCasing: casingTitle, restCasing: casingLower, separator: " "}
+	return TargetTransform{firstCasing: casingTitle, restCasing: casingLower, separator: " ", keepInitialisms: true}
+}
+
+// TargetHuman produces space-separated lower-case tokens ("human words").
+//
+// Under the [GoMangler], initialisms keep their canonical casing: "get HTTP status".
+func TargetHuman() TargetTransform {
+	return TargetTransform{firstCasing: casingLower, restCasing: casingLower, separator: " ", keepInitialisms: true}
 }
 
 // TargetSnake produces underscore-separated lower-case tokens ("snake_case").
@@ -217,6 +229,14 @@ func expandOperators(str string) string {
 	for i := 0; i < len(str); {
 		c := str[i]
 
+		if c == '-' {
+			if n := dashRun(str, i); n > 1 && !isDecrement(str, i, n) {
+				i += n // a run of dashes inside a name separates words: "a--b", "a---b"
+
+				continue
+			}
+		}
+
 		if operatorLeadByte[c] {
 			if w, size := operatorAt(str, i); size > 0 {
 				if last == 0 {
@@ -250,6 +270,36 @@ func expandOperators(str string) string {
 	b.WriteString(str[last:])
 
 	return b.String()
+}
+
+// dashRun returns the number of '-' bytes starting at byte i.
+func dashRun(str string, i int) int {
+	n := 0
+	for i+n < len(str) && str[i+n] == '-' {
+		n++
+	}
+
+	return n
+}
+
+// isDecrement reports whether the run of n dashes at byte i reads as the "--" operator.
+//
+// Only a run of exactly two dashes may: "i--", "--i" and "a -- b" verbalize as "decrement". A run with a letter or a
+// digit on both sides, as in "Case-1--Fail", separates two words instead, and so does a run of three dashes or more.
+func isDecrement(str string, i, n int) bool {
+	const decrementLen = 2
+	if n != decrementLen {
+		return false
+	}
+
+	before, _ := utf8.DecodeLastRuneInString(str[:i])
+	after, _ := utf8.DecodeRuneInString(str[i+n:])
+
+	return i == 0 || i+n == len(str) || !isWordRune(before) || !isWordRune(after)
+}
+
+func isWordRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r)
 }
 
 // operatorAt returns the operator word beginning at byte i and its byte length, greedy longest-first (two-rune key

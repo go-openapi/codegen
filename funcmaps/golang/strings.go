@@ -5,6 +5,7 @@ package golang
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 
 	"github.com/go-openapi/inflect"
@@ -37,4 +38,20 @@ func pluralizeFirstWord(arg string) string {
 	}
 
 	return inflect.Pluralize(sentence[0]) + " " + strings.Join(sentence[1:], " ")
+}
+
+// split splits a string around each instance of sep, and returns the parts in a map keyed "_0", "_1", ...
+//
+// It works like split from sprig, so a template written for sprig keeps working:
+//
+//	{{ (split "." "pkg.Type")._0 }} renders "pkg"
+func split(sep, str string) map[string]string {
+	parts := strings.Split(str, sep)
+	res := make(map[string]string, len(parts))
+
+	for i, part := range parts {
+		res["_"+strconv.Itoa(i)] = part
+	}
+
+	return res
 }

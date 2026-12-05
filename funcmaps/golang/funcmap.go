@@ -51,6 +51,7 @@ func goBase(mangler mangling.GoMangler) template.FuncMap {
 		"escapeBackticks":    escapeBackticks,
 		"escapeDoubleQuoted": escapeDoubleQuoted,
 		"humanize":           mangler.Humanize,
+		"sentence":           mangler.Sentence,
 		"import":             printImports,
 		"jsonFieldTag":       jsonFieldTag,
 		"pascalize":          mangler.IdentExported,
@@ -75,8 +76,10 @@ func stringsBase() template.FuncMap {
 		"json":               asJSON,
 		"pluralizeFirstWord": pluralizeFirstWord,
 		"prettyjson":         asPrettyJSON,
+		"split":              split,
 		"stringContains":     strings.Contains,
 		"trimSpace":          strings.TrimSpace,
+		"upper":              strings.ToUpper,
 	}
 }
 

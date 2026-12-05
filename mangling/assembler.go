@@ -87,7 +87,7 @@ func (m Mangler) assemble(t *tokens.Tokens, target TargetTransform) string {
 				c = target.firstCasing
 			}
 			firstWord = false
-			if c == casingTitle {
+			if c == casingTitle || target.keepInitialisms {
 				c = casingAsIs
 			}
 			writeCased(&b, runes, override, c)

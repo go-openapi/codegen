@@ -34,10 +34,11 @@ The manglers are now immutable values built with functional options (`MakeXxx` r
 |---|---|---|
 | `ToGoName` | `GoMangler.IdentExported` | exported identifier |
 | `ToVarName` | `GoMangler.IdentUnexported` | unexported identifier |
-| `ToFileName` | `GoMangler.File` | now also repairs build-constrained stems |
+| `ToFileName` | `GoMangler.FileStem` | a bare name, every rune mangled; repairs build-constrained stems |
+| | `GoMangler.File` | a path: keeps the directory and the extension |
 | `ToCommandName` | `Mangler.Kebabize` | kebab-case |
-| `ToHumanNameLower` | `Mangler.Humanize` | sentence case |
-| `ToHumanNameTitle` | `Mangler.Titleize` | title case |
+| `ToHumanNameLower` | `GoMangler.Humanize` | lower-case words, initialisms kept: `get HTTP status` |
+| `ToHumanNameTitle` | `GoMangler.Titleize` | title case, initialisms kept |
 | `Camelize` | `Mangler.Camelize` | unchanged in spirit |
 | `AddInitialisms` (mutation) | `WithGoInitialisms` (option) | construction-time, concurrency-safe |
 | `WithInitialisms` | `UseGoInitialisms` | replace the initialism set |
@@ -47,6 +48,7 @@ The manglers are now immutable values built with functional options (`MakeXxx` r
 New in v2, with no v1 equivalent:
 
 - `GoMangler.ConstName` — exported names with every number verbalized (enum values);
+- `Sentence` — lower-case words with the first one capitalized: `Get HTTP status`;
 - `GoMangler.Package` / `PackageWithParts` / `Module` — package and module path naming;
 - `ToASCII` / `RuneToASCII` / `RuneShortName` — folding as plain functions;
 - the [`numbers`](numbers.md) engine — cardinals, fractions, digit-group reconstruction.
