@@ -55,3 +55,17 @@ func split(sep, str string) map[string]string {
 
 	return res
 }
+
+var foldReplacer = strings.NewReplacer("\n", " ", "\r", "")
+
+// fold joins the lines of in into one: a line feed becomes a space and a carriage return is dropped.
+func fold(in string) string {
+	return foldReplacer.Replace(in)
+}
+
+var mdNewLineReplacer = strings.NewReplacer("\r\n", "</br>", "\n", "</br>", "\r", "</br>")
+
+// markdownBlock trims in and replaces each line break with "</br>", so a multi-line text fits in a markdown table cell.
+func markdownBlock(in string) string {
+	return mdNewLineReplacer.Replace(strings.TrimSpace(in))
+}

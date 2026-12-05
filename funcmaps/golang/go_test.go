@@ -132,6 +132,65 @@ func TestGoMap(t *testing.T) {
 	t.Run("escapeDoubleQuoted should render the inner part of the quoted string", func(t *testing.T) {
 		assert.EqualT(t, "fi`\\\"xed", escapeDoubleQuoted("fi`\"xed"))
 	})
+
+	t.Run("arrayInitializer should render a Go composite literal", func(t *testing.T) {
+		t.Parallel()
+
+		fn, ok := testGoMap()["arrayInitializer"].(func(any) (string, error))
+		require.TrueT(t, ok)
+
+		for _, tc := range []struct {
+			Input    any
+			Expected string
+		}{
+			{Input: []any{"a", "b"}, Expected: `{"a","b",}`},
+			{Input: []any{[]any{"a", "b"}, []any{"c", "d"}}, Expected: `{{"a","b",},{"c","d",},}`},
+			{Input: map[string]any{"a": "y", "b": "z"}, Expected: `{"a":"y","b":"z",}`},
+			{Input: []any{}, Expected: `{}`},
+			{Input: map[string]any{}, Expected: `{}`},
+		} {
+			res, err := fn(tc.Input)
+			require.NoError(t, err)
+			assert.EqualT(t, tc.Expected, res)
+		}
+
+		_, err := fn(func() {})
+		require.Error(t, err)
+	})
+
+	t.Run("dropPackage should keep the last component", func(t *testing.T) {
+		t.Parallel()
+
+		fn, ok := testGoMap()["dropPackage"].(func(string) string)
+		require.TrueT(t, ok)
+
+		assert.EqualT(t, "trail", fn("base.trail"))
+		assert.EqualT(t, "trail", fn("base.another.trail"))
+		assert.EqualT(t, "trail", fn("trail"))
+	})
+
+	t.Run("containsPkgStr should detect a package qualifier", func(t *testing.T) {
+		t.Parallel()
+
+		fn, ok := testGoMap()["containsPkgStr"].(func(string) bool)
+		require.TrueT(t, ok)
+
+		assert.TrueT(t, fn("models.Pet"))
+		assert.FalseT(t, fn("Pet"))
+	})
+
+	t.Run("padSurround should place the entry among padding", func(t *testing.T) {
+		t.Parallel()
+
+		fn, ok := testGoMap()["padSurround"].(func(string, string, int, int) string)
+		require.TrueT(t, ok)
+
+		assert.EqualT(t, "-,-,-,padme,-,-,-,-,-,-,-,-", fn("padme", "-", 3, 12))
+		assert.EqualT(t, "padme,-,-,-,-,-,-,-,-,-,-,-", fn("padme", "-", 0, 12))
+		assert.EqualT(t, "nil,value,nil", fn("value", "nil", 1, 3))
+		assert.EqualT(t, "only", fn("only", "-", 0, 1))
+		assert.EqualT(t, "only", fn("only", "-", 0, 0))
+	})
 }
 
 func testGoMap() template.FuncMap {

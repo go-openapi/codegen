@@ -4,6 +4,7 @@
 package golang
 
 import (
+	"encoding/json"
 	"fmt"
 	"path"
 	"sort"
@@ -77,9 +78,53 @@ func jsonFieldTag(name string, omitEmpty, asString bool) string {
 	return strconv.Quote(tag)
 }
 
-/*
-	f["arrayInitializer"] = lang.ArrayInitializer
-*/
+// arrayInitializer renders data as the braces of a Go composite literal, from its JSON form.
+//
+// Slices and maps get a trailing comma after each element: []any{"a", "b"} renders {"a","b",}. A template prefixes the
+// type: {{ .GoType }}{{ arrayInitializer .Default }}.
+func arrayInitializer(data any) (string, error) {
+	b, err := json.Marshal(data)
+	if err != nil {
+		return "", err
+	}
+
+	s := strings.ReplaceAll(string(b), "}", ",}")
+	s = strings.ReplaceAll(s, "[", "{")
+	s = strings.ReplaceAll(s, "]", ",}")
+
+	return strings.ReplaceAll(s, "{,}", "{}"), nil
+}
+
+// dropPackage returns the last component of a dot-separated name: "models.Pet" gives "Pet".
+func dropPackage(str string) string {
+	parts := strings.Split(str, ".")
+
+	return parts[len(parts)-1]
+}
+
+// containsPkgStr reports whether str has a package qualifier, as in "models.Pet".
+func containsPkgStr(str string) bool {
+	return dropPackage(str) != str
+}
+
+// padSurround returns a comma-separated list of ln elements, with entry at index i and padWith everywhere else.
+//
+// It builds a tuple of return values: padSurround "value" "nil" 1 3 gives "nil,value,nil".
+func padSurround(entry, padWith string, i, ln int) string {
+	res := make([]string, 0, i+max(ln-i-1, 0)+1)
+
+	for range i {
+		res = append(res, padWith)
+	}
+
+	res = append(res, entry)
+
+	for range ln - i - 1 {
+		res = append(res, padWith)
+	}
+
+	return strings.Join(res, ",")
+}
 
 var interfaceReplacer = strings.NewReplacer("interface {}", "any")
 
