@@ -122,7 +122,8 @@ func TestWithSymbolWords(t *testing.T) {
 	t.Run("base Mangler honors it too", func(t *testing.T) {
 		t.Parallel()
 		m := MakeMangler(WithSymbolWords(map[rune]string{'@': "arobase"}))
-		assert.EqualT(t, "A arobase b", m.Humanize("a@b")) // Humanize titleizes the first word
+		assert.EqualT(t, "a arobase b", m.Humanize("a@b"))
+		assert.EqualT(t, "A arobase b", m.Sentence("a@b")) // Sentence capitalizes the first word
 	})
 
 	t.Run("DefaultSymbolWords returns an independent copy", func(t *testing.T) {
@@ -207,4 +208,76 @@ func TestTokenizeOrphanLeadingMark(t *testing.T) {
 	tk := tokens.Tokenizer{Separator: defaultTokenSeparator}
 	got := slices.Collect(tk.Tokenize("́abc")) // leading combining acute
 	assert.Truef(t, slices.Equal([]string{"́abc"}, got), "got %v", got)
+}
+
+func TestGoManglerHumanForms(t *testing.T) {
+	t.Parallel()
+
+	g := MakeGoMangler()
+
+	t.Run("should keep initialisms in human-readable forms", func(t *testing.T) {
+		t.Parallel()
+
+		assert.EqualT(t, "get HTTP status", g.Humanize("getHTTPStatus"))
+		assert.EqualT(t, "Get HTTP status", g.Sentence("getHTTPStatus"))
+		assert.EqualT(t, "Get HTTP Status", g.Titleize("getHTTPStatus"))
+		assert.EqualT(t, "HTTP status", g.Sentence("http_status"))
+		assert.EqualT(t, "allowed CIDRs", g.Humanize("allowedCIDRs"))
+	})
+
+	t.Run("should recognize CIDR as an initialism", func(t *testing.T) {
+		t.Parallel()
+
+		assert.EqualT(t, "SubnetCIDR", g.IdentExported("subnet_cidr"))
+		assert.EqualT(t, "AllowNondistributableArtifactsCIDRs", g.IdentExported("AllowNondistributableArtifactsCIDRs"))
+		assert.EqualT(t, "cidrBlock", g.IdentUnexported("CIDR block"))
+	})
+
+	t.Run("should leave the base mangler without initialisms", func(t *testing.T) {
+		t.Parallel()
+
+		assert.EqualT(t, "get http status", MakeMangler().Humanize("getHTTPStatus"))
+	})
+}
+
+func TestGoManglerFileStem(t *testing.T) {
+	t.Parallel()
+
+	g := MakeGoMangler()
+
+	t.Run("should mangle every rune of a bare name", func(t *testing.T) {
+		t.Parallel()
+
+		for in, out := range map[string]string{
+			"v1.EnvVarSource": "v1_dot_env_var_source",
+			"../x":            "dot_dot_slash_x",
+			"a/b":             "a_slash_b",
+			`a\b`:             "a_backslash_b",
+			"MyModel":         "my_model",
+			"getHTTPStatus":   "get_http_status",
+		} {
+			assert.EqualTf(t, out, g.FileStem(in), "FileStem(%q)", in)
+		}
+	})
+
+	t.Run("should repair a build-constrained suffix", func(t *testing.T) {
+		t.Parallel()
+
+		assert.EqualT(t, "config_linux_swagger", g.FileStem("config_linux"))
+		assert.EqualT(t, "test_swagger", g.FileStem("test"))
+	})
+
+	t.Run("should never be empty", func(t *testing.T) {
+		t.Parallel()
+
+		assert.EqualT(t, "empty", g.FileStem(""))
+		assert.EqualT(t, "empty", g.FileStem("-"))
+	})
+
+	t.Run("should keep File path-aware", func(t *testing.T) {
+		t.Parallel()
+
+		assert.EqualT(t, "../x", g.File("../x"))
+		assert.EqualT(t, "v1.EnvVarSource", g.File("v1.EnvVarSource"))
+	})
 }

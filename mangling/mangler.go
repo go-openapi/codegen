@@ -77,8 +77,21 @@ func (m Mangler) Titleize(str string) string {
 	return m.Transform(TargetTitle(), str)
 }
 
-// Humanize produces a space-separated sentence, first letter titleized, the rest lower-cased.
+// Humanize produces lower-cased words separated by spaces, to use within a sentence.
+//
+// Like so:
+//
+//	some human words
 func (m Mangler) Humanize(str string) string {
+	return m.Transform(TargetHuman(), str)
+}
+
+// Sentence produces words separated by spaces, the first one capitalized and the rest lower-cased.
+//
+// Like so:
+//
+//	Some human words
+func (m Mangler) Sentence(str string) string {
 	return m.Transform(TargetSentence(), str)
 }
 

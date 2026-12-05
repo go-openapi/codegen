@@ -81,3 +81,36 @@ func operatorCases() iter.Seq[inOutCase] {
 		{"¬x", "NotX"},
 	})
 }
+
+func TestDashRuns(t *testing.T) {
+	t.Parallel()
+
+	g := MakeGoMangler()
+
+	t.Run("should separate words with a run of dashes inside a name", func(t *testing.T) {
+		t.Parallel()
+
+		for in, out := range map[string]string{
+			"Case-1--Fail": "Case1Fail",
+			"a--b":         "AB",
+			"a---b":        "AB",
+			"a----b":       "AB",
+			"trailing---":  "Trailing",
+		} {
+			assert.EqualTf(t, out, g.IdentExported(in), "IdentExported(%q)", in)
+		}
+	})
+
+	t.Run("should read two dashes at the edge of a word as decrement", func(t *testing.T) {
+		t.Parallel()
+
+		for in, out := range map[string]string{
+			"i--":    "IDecrement",
+			"--i":    "DecrementI",
+			"a -- b": "ADecrementB",
+			"--":     "Decrement",
+		} {
+			assert.EqualTf(t, out, g.IdentExported(in), "IdentExported(%q)", in)
+		}
+	})
+}

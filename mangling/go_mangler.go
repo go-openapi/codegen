@@ -138,6 +138,9 @@ func (g GoMangler) Module(pth string) string {
 // Mangling applies only to the file **stem**: the directory prefix (either "/" or "\" separated) and any existing
 // extension are reconducted verbatim; the stem is lower-cased and snakized (no ".go" is added).
 //
+// The directory prefix is trusted: "../x" stays "../x", and "v1.Pod" keeps ".Pod" as its extension. Pass a name that
+// comes from input, such as a schema name, through [GoMangler.FileStem] instead.
+//
 // When the last snake segment is a reserved GOOS/GOARCH/test suffix (which would make the file build-constrained), a
 // repair suffix is appended (default "swagger"):
 //
@@ -160,6 +163,41 @@ func (g GoMangler) File(input string) string {
 
 	// identifier merges break-crossing initialisms so "IPv4" snakizes to "ipv4", not "i_pv4".
 	return dir + g.repairFileSuffix(g.orFallback(g.identifier(stem, TargetSnake()), TargetSnake())) + ext
+}
+
+// Humanize produces lower-cased words separated by spaces, with initialisms in their canonical casing.
+//
+//	Humanize("getHTTPStatus") == "get HTTP status"
+func (g GoMangler) Humanize(str string) string {
+	return g.identifier(str, TargetHuman())
+}
+
+// Sentence works like [GoMangler.Humanize], with the first word capitalized.
+//
+//	Sentence("getHTTPStatus") == "Get HTTP status"
+func (g GoMangler) Sentence(str string) string {
+	return g.identifier(str, TargetSentence())
+}
+
+// Titleize produces capitalized words separated by spaces, with initialisms in their canonical casing.
+//
+//	Titleize("getHTTPStatus") == "Get HTTP Status"
+func (g GoMangler) Titleize(str string) string {
+	return g.identifier(str, TargetTitle())
+}
+
+// FileStem produces a file name stem from a bare name.
+//
+// Every rune of the input is mangled, so no directory or extension survives: separators and symbols read as they do in
+// identifiers, and the result is snake-cased. As with [GoMangler.File], a build-constrained suffix is repaired.
+//
+//	FileStem("v1.EnvVarSource") == "v1_dot_env_var_source"
+//	FileStem("../x")            == "dot_dot_slash_x"
+//	FileStem("config_linux")    == "config_linux_swagger"
+//
+// Use it for a name that comes from input, such as a schema name, and add the extension yourself.
+func (g GoMangler) FileStem(name string) string {
+	return g.repairFileSuffix(g.orFallback(g.identifier(name, TargetSnake()), TargetSnake()))
 }
 
 // ConstName produces a valid exported Go identifier from an arbitrary value (e.g. an enum member).
