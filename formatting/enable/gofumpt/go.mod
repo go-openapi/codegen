@@ -3,7 +3,7 @@ module github.com/go-openapi/codegen/formatting/enable/gofumpt
 go 1.26.0
 
 require (
-	github.com/go-openapi/codegen v0.0.6
+	github.com/go-openapi/codegen v0.0.7
 	github.com/go-openapi/testify/v2 v2.8.1
 	mvdan.cc/gofumpt v0.12.0
 )
