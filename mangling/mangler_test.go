@@ -367,28 +367,61 @@ func manglerTestCases() iter.Seq[manglerTestCase] {
 				return map[testedCasing]string{
 					testedPascal:   "Simple1Text2",
 					testedCamel:    "simple1Text2",
-					testedSnake:    "simple1_text2",
-					testedKebab:    "simple1-text2",
-					testedHuman:    "simple1 text2",
-					testedSentence: "Simple1 text2",
-					testedTitle:    "Simple1 Text2",
-					testedAllCaps:  "SIMPLE1_TEXT2",
+					testedSnake:    "simple_1_text_2",
+					testedKebab:    "simple-1-text-2",
+					testedHuman:    "simple 1 text 2",
+					testedSentence: "Simple 1 text 2",
+					testedTitle:    "Simple 1 Text 2",
+					testedAllCaps:  "SIMPLE_1_TEXT_2",
 				}
 			},
 		},
 		{
 			name:  "with leading digits",
-			input: "0simple 1 text 2",
+			input: "0 simple 1 text 2",
 			expected: func(_ testMode) map[testedCasing]string {
 				return map[testedCasing]string{
 					testedPascal:   "0Simple1Text2",
 					testedCamel:    "0simple1Text2",
-					testedSnake:    "0_simple1_text2",
-					testedKebab:    "0-simple1-text2",
-					testedHuman:    "0 simple1 text2",
-					testedSentence: "0 Simple1 text2",
-					testedTitle:    "0 Simple1 Text2",
-					testedAllCaps:  "0_SIMPLE1_TEXT2",
+					testedSnake:    "0_simple_1_text_2",
+					testedKebab:    "0-simple-1-text-2",
+					testedHuman:    "0 simple 1 text 2",
+					testedSentence: "0 Simple 1 text 2",
+					testedTitle:    "0 Simple 1 Text 2",
+					testedAllCaps:  "0_SIMPLE_1_TEXT_2",
+				}
+			},
+		},
+		{
+			// lower-case letters right after a digit stay with the number; a number after a space stays apart
+			name:  "with leading digits and letters",
+			input: "0simple 1 text 2",
+			expected: func(_ testMode) map[testedCasing]string {
+				return map[testedCasing]string{
+					testedPascal:   "0simple1Text2",
+					testedCamel:    "0simple1Text2",
+					testedSnake:    "0simple_1_text_2",
+					testedKebab:    "0simple-1-text-2",
+					testedHuman:    "0simple 1 text 2",
+					testedSentence: "0simple 1 text 2",
+					testedTitle:    "0simple 1 Text 2",
+					testedAllCaps:  "0SIMPLE_1_TEXT_2",
+				}
+			},
+		},
+		{
+			name:  "with letters after digits inside a word",
+			input: "k8s av2on v2Beta item 2nd",
+			expected: func(_ testMode) map[testedCasing]string {
+				return map[testedCasing]string{
+					testedPascal:   "K8sAv2onV2BetaItem2nd",
+					testedCamel:    "k8sAv2onV2BetaItem2nd",
+					testedSnake:    "k8s_av2on_v2_beta_item_2nd",
+					testedKebab:    "k8s-av2on-v2-beta-item-2nd",
+					testedHuman:    "k8s av2on v2 beta item 2nd",
+					testedSentence: "K8s av2on v2 beta item 2nd",
+					testedTitle:    "K8s Av2on V2 Beta Item 2nd",
+					testedAllCaps:  "K8S_AV2ON_V2_BETA_ITEM_2ND",
 				}
 			},
 		},
@@ -481,11 +514,11 @@ func manglerTestCases() iter.Seq[manglerTestCase] {
 			expected: func(mode testMode) map[testedCasing]string {
 				if mode == testModeDefaultMangler {
 					// base Mangler, folding off: the numeral rune is not a valid ident char and is dropped
-					return map[testedCasing]string{testedPascal: "Over200", testedCamel: "over200", testedSnake: "over200"}
+					return map[testedCasing]string{testedPascal: "Over200", testedCamel: "over200", testedSnake: "over_200"}
 				}
 
 				// folding on: a numeral rune is spelled out as words (a name reads better than "0Dot5")
-				m := map[testedCasing]string{testedPascal: "OneHalfOver200", testedCamel: "oneHalfOver200", testedSnake: "one_half_over200"}
+				m := map[testedCasing]string{testedPascal: "OneHalfOver200", testedCamel: "oneHalfOver200", testedSnake: "one_half_over_200"}
 				if mode == testModeDefaultGoMangler {
 					m[testedGoExported], m[testedGoUnexported] = "OneHalfOver200", "oneHalfOver200"
 				}
@@ -515,11 +548,11 @@ func manglerTestCases() iter.Seq[manglerTestCase] {
 			expected: func(mode testMode) map[testedCasing]string {
 				if mode == testModeDefaultMangler {
 					// base Mangler, folding off: a non-ASCII digit is preserved (valid non-leading ident rune)
-					return map[testedCasing]string{testedPascal: "Item٧Code", testedCamel: "item٧Code", testedSnake: "item٧_code"}
+					return map[testedCasing]string{testedPascal: "Item٧Code", testedCamel: "item٧Code", testedSnake: "item_٧_code"}
 				}
 
 				// folding on: digit-offset converts it to the ASCII digit, so it behaves exactly like '7'
-				m := map[testedCasing]string{testedPascal: "Item7Code", testedCamel: "item7Code", testedSnake: "item7_code"}
+				m := map[testedCasing]string{testedPascal: "Item7Code", testedCamel: "item7Code", testedSnake: "item_7_code"}
 				if mode == testModeDefaultGoMangler {
 					m[testedGoExported], m[testedGoUnexported] = "Item7Code", "item7Code"
 				}

@@ -200,6 +200,24 @@ func (g GoMangler) FileStem(name string) string {
 	return g.repairFileSuffix(g.orFallback(g.identifier(name, TargetSnake()), TargetSnake()))
 }
 
+// PackageStem produces the name of a package directory from a bare name. It is also the package name, so it is a
+// valid, lower-case go identifier.
+//
+// Every rune of the input is mangled, as with [GoMangler.FileStem], and the result is snake-cased. A leading number is
+// spelled out, as in an identifier. A name that go treats in a special way gets "pkg" appended (see
+// [WithGoPackageRepairSuffix]): a go keyword or
+// builtin function, "main", "internal", "vendor", "testdata", and a Windows device name such as "con". A major-version
+// element becomes "version<N>": "v2" gives "version2".
+//
+// A GOOS, GOARCH or "_test" suffix is kept: it only constrains a file name, never a directory.
+//
+//	PackageStem("abc_linux") == "abc_linux"
+//	PackageStem("123abc")    == "one_hundred_and_twenty_three_abc"
+//	PackageStem("type")      == "typepkg"
+func (g GoMangler) PackageStem(name string) string {
+	return g.repairModuleShort(g.orFallback(g.goIdent(name, TargetSnake()), TargetSnake()))
+}
+
 // ConstName produces a valid exported Go identifier from an arbitrary value (e.g. an enum member).
 //
 // Every number in the value is verbalized ("0.25" -> "one quarter", "300" -> "three hundred") and the result is turned
@@ -257,6 +275,7 @@ func (g GoMangler) identifier(str string, target TargetTransform) string {
 	if g.Mangler.asciify {
 		g.foldASCII(&t)
 	}
+	g.splitInitialismRuns(&t)
 	g.applyInitialisms(&t)
 
 	return g.assemble(&t, target)
@@ -297,14 +316,14 @@ func (g GoMangler) packageParts(pth string) (shortName string, pkg string, parts
 }
 
 // repairPackageShort fixes a package short name that would confuse the go toolchain:
-//   - a reserved name gets "pkg" appended directly (no separator): "main" -> "mainpkg";
+//   - a reserved name gets the package repair suffix appended as is (default "pkg"): "main" -> "mainpkg";
 //   - a bare major-version element becomes "version<N>": "v2" -> "version2", "V10" -> "version10".
 func (g GoMangler) repairPackageShort(short string) string {
 	if _, ok := reservedPackageNames[short]; ok {
-		return short + "pkg"
+		return short + g.pkgRepairSuffix
 	}
 	if _, ok := g.reserved[short]; ok {
-		return short + "pkg"
+		return short + g.pkgRepairSuffix
 	}
 	if digits := majorVersionDigits(short); digits != "" {
 		return "version" + digits
@@ -330,7 +349,7 @@ func majorVersionDigits(short string) string {
 // repairModuleShort is [repairPackageShort] plus a Windows device-name repair ("con" -> "conpkg").
 func (g GoMangler) repairModuleShort(short string) string {
 	if _, ok := reservedWindowsNames[short]; ok {
-		return short + "pkg"
+		return short + g.pkgRepairSuffix
 	}
 
 	return g.repairPackageShort(short)
@@ -378,7 +397,7 @@ func (g GoMangler) goIdent(str string, target TargetTransform) string {
 // Devanagari, …), and No/Nl numeral runes (½, Ⅶ).
 // Non-ASCII digits are converted to ASCII before verbalizing.
 //
-// A leading sign directly in front of a digit is part of the number ("-1" -> "minus one", "+2" -> "two"), even though
+// A leading sign directly in front of a digit is part of the number ("-1" -> "minus one", "+2" -> "plus two"), even though
 // '-'/'+' are separators elsewhere ("my-name" splits on '-'). The sign only binds at the very front, right before a
 // digit; interior signs stay separators.
 //
@@ -410,7 +429,7 @@ func (g GoMangler) verbalizeLeadingNumber(str string) string {
 	}
 
 	// Consume a leading sign with the digit run behind it; the rune after the sign classifies the run. str[start:] keeps
-	// the sign, so NumberWords sees "-1"/"+2" and renders (or drops) it.
+	// the sign, so NumberWords sees "-1"/"+2" and spells it.
 	signed := r0 == '-' || r0 == '+'
 	numStart := start
 	if signed {

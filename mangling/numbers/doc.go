@@ -22,7 +22,7 @@
 //
 // Integers become cardinals ("123" → "one hundred and twenty three"); a value in (-1, 1) matching a simple
 // fraction becomes that fraction ("0.25" → "one quarter"); any other decimal is spelled digit-by-digit after
-// "dot" ("3.14" → "three dot one four"); negatives are prefixed with "minus". Thousands separators (space, comma
+// "dot" ("3.14" → "three dot one four"); negatives are prefixed with "minus", an explicit '+' with "plus". Thousands separators (space, comma
 // or underscore before exactly three digits) are reconstructed, and integers too large for int64 are spelled
 // digit by digit so no input overflows.
 //

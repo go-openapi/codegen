@@ -22,7 +22,9 @@ first-class boundaries, and a distinct path for *names* (segmented) versus *valu
 | All-caps runs | `ToFileName("THIS_IS_ALL_CAPS")` shatters into `t_h_i_s_...` | `Snakize` → `this_is_all_caps` (case *transition* is the boundary) |
 | Non-ASCII input | leaks Unicode into identifiers (trips `asciicheck` / `gosmopolitan`) | folded to ASCII: `café` → `Cafe`, non-Latin romanized — see [asciification.md](asciification.md) |
 | Numbers in values | a bare number produced an unusable identifier | verbalized: `ConstName("42")` → `FortyTwo`, leading digits spelled in `Ident*` |
-| Emoji / symbols | dropped or mangled | named: `😀` → `GrinningFace` |
+| Emoji / symbols | dropped or mangled | named: `😀` → `GrinningFace`. With `WithInnerSymbolsAsSeparators`, a symbol between letters or digits separates words instead, as in v1: `get /pets` → `GetPets`; `rate%` stays `RatePercent` |
+| Adjacent initialisms | `ToGoName("XMLHTTPRequest")` kept the caps run as typed | split into known initialisms, so `IdentExported` is stable on its own output: `IDOK` → `ID` + `OK` |
+| Apostrophes | `field's` → `fields` | same: an apostrophe between two letters is dropped (`'` and `’`) |
 | Concurrency | `AddInitialisms` mutated shared state — not concurrency-safe | immutable value manglers, configured at construction; safe for concurrent use |
 
 ## API mapping
@@ -50,6 +52,8 @@ New in v2, with no v1 equivalent:
 - `GoMangler.ConstName` — exported names with every number verbalized (enum values);
 - `Sentence` — lower-case words with the first one capitalized: `Get HTTP status`;
 - `GoMangler.Package` / `PackageWithParts` / `Module` — package and module path naming;
+- `GoMangler.PackageStem` — a package directory name, which is also the package name; `WithGoPackageRepairSuffix`
+  sets what is appended to a name go treats in a special way (default `pkg`);
 - `ToASCII` / `RuneToASCII` / `RuneShortName` — folding as plain functions;
 - the [`numbers`](numbers.md) engine — cardinals, fractions, digit-group reconstruction.
 

@@ -31,7 +31,7 @@ type Kind uint8
 
 const (
 	KindWord       Kind = iota // a run of letters
-	KindNumber                 // a run of decimal digits (Nd)
+	KindNumber                 // a run of decimal digits (Nd), with the lower-case letters and digits after it ("8s")
 	KindSymbol                 // a single non-letter, non-digit, non-separator rune (@, #, …)
 	KindInitialism             // retagged by an overlay (HTTP, JSON, …)
 )
@@ -141,6 +141,34 @@ func (t *Tokens) RuneLen() int { return t.runes.Len() }
 // Rewrite replaces the rendered content of token i (transliteration, inflection, verbalization).
 func (t *Tokens) Rewrite(i int, s string) {
 	t.toks.Slice()[i].override = s
+}
+
+// Split cuts token i at the rune positions cuts, which must be increasing and lie strictly inside the token's span.
+// The new tokens keep the kind of token i. A token with an override is never split.
+//
+// It returns the number of tokens that replace token i.
+func (t *Tokens) Split(i int, cuts ...int) int {
+	k := len(cuts)
+	if k == 0 || t.toks.Slice()[i].override != "" {
+		return 1
+	}
+
+	for t.toks.Len() < t.count+k {
+		t.toks.Append(token{})
+	}
+	toks := t.toks.Slice() // after any regrow
+	copy(toks[i+1+k:t.count+k], toks[i+1:t.count])
+
+	orig := toks[i]
+	start := orig.start
+	for j, c := range cuts {
+		toks[i+j] = token{start: start, end: c, kind: orig.kind}
+		start = c
+	}
+	toks[i+k] = token{start: start, end: orig.end, kind: orig.kind}
+	t.count += k
+
+	return k + 1
 }
 
 // Overlay runs a single forward-compaction pass over the tokens.

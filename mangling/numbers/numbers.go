@@ -42,7 +42,7 @@ func NewNumberMangler(opts ...NumberOption) *NumberMangler {
 //     "0.1" => "one tenth", "0.75" => "three quarters";
 //   - any other decimal is spelled digit-by-digit after "dot": "0.31456" => "zero dot three one four
 //     five six";
-//   - negatives are prefixed with "minus".
+//   - negatives are prefixed with "minus", and an explicit '+' sign with "plus" ("+1" → "plus one").
 //
 // Thousands separators are reconstructed: within a number, a space, comma or underscore followed by exactly three
 // digits joins the group, so "1 234", "1,234" and "1_234" all become "one thousand two hundred and thirty four", while

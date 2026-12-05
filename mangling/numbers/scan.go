@@ -24,7 +24,13 @@ import (
 func scanInto(w *buf, in string, o numberOptions) {
 	for i := 0; i < len(in); {
 		if end, ok := numberRunAt(in, i); ok {
-			writeSpellDecimal(w, stripThousandsSeps(in[i:end]), o)
+			start := i
+			if in[start] == '+' {
+				// the value drops a '+' sign: spell it, so "+1" and "1" give different words
+				_, _ = w.WriteString("plus ")
+				start++
+			}
+			writeSpellDecimal(w, stripThousandsSeps(in[start:end]), o)
 			i = end
 
 			continue

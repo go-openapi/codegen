@@ -19,7 +19,10 @@ import (
 //     e.g. "a, b" => [a, b];
 //   - a symbol rune (non-letter, non-digit, non-separator) which becomes its own single-rune token,
 //     e.g. "a@b" => [a, @, b];
-//   - a letter↔digit transition, e.g. "oauth2" => [oauth, 2], "v4" => [v, 4];
+//   - a letter→digit transition, e.g. "oauth2" => [oauth, 2], "v4" => [v, 4];
+//   - a digit→letter transition, when the letter is not lower case: "2FA" => [2, FA], "v2Beta" => [v, 2, Beta].
+//     Lower-case letters after a digit stay in the number token: "k8s" => [k, 8s], "av2on" => [av, 2on],
+//     "2nd" => [2nd].
 //   - a case alternance:
 //   - lower→Upper, e.g. "fooBar" => [foo, Bar];
 //   - an Upper-run→lower, with one-rune lookback, e.g. "HTTPServer" => [HTTP, Server].
@@ -99,7 +102,7 @@ func (tk Tokenizer) Segment(t *Tokens) {
 			case runStart < 0:
 				runStart, runKind = i, KindNumber
 			case runKind == KindWord:
-				flush(i) // letter↔digit boundary
+				flush(i) // letter→digit boundary
 				runStart, runKind = i, KindNumber
 			}
 			// else: extend the number run
@@ -109,7 +112,10 @@ func (tk Tokenizer) Segment(t *Tokens) {
 			case runStart < 0:
 				runStart, runKind = i, KindWord
 			case runKind == KindNumber:
-				flush(i) // digit↔letter boundary
+				if runeCase(r) == caseLower {
+					break // lower-case letters continue the number: "8s", "2nd"
+				}
+				flush(i) // digit→letter boundary
 				runStart, runKind = i, KindWord
 			default:
 				// letter continuing a word run: check case alternance

@@ -59,7 +59,10 @@ A run of characters becomes a token at one of these boundaries, in precedence or
 
 1. **Explicit separator** — `_`, `-`, space, `.` (consumed, not emitted).
 2. **Case transition** — `lower→Upper`, and `Upper-run→lower` with one-rune lookback.
-3. **Letter ↔ digit** — `v4 → v | 4`, `oauth2 → oauth | 2`.
+3. **Letter ↔ digit** — `v4 → v | 4`, `oauth2 → oauth | 2`. A digit followed by an upper-case letter
+   also splits: `2FA → 2 | FA`. Lower-case letters after a digit stay with the number:
+   `k8s → k | 8s`, `item2nd → item | 2nd`. At assembly, a number glues to the token right before it in the input
+   (`v4`), and takes a separator otherwise: `simple 1` → `simple_1`.
 4. **Script / category change** — letter ↔ symbol, letter ↔ number.
 
 Segmentation is deliberately **dictionary-free**: it knows nothing about initialisms, which is what

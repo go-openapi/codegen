@@ -26,7 +26,7 @@ func TestGoMap(t *testing.T) {
 			Input    string
 			Expected string
 		}{
-			{Expected: "One", Input: "+1"},
+			{Expected: "PlusOne", Input: "+1"},
 			{Expected: "Plus", Input: "+"},
 			{Expected: "MinusOne", Input: "-1"},
 			{Expected: "Empty", Input: "-"},
@@ -66,7 +66,7 @@ func TestGoMap(t *testing.T) {
 		require.NotNil(t, enumName)
 
 		assert.EqualT(t, "TwoDotFourGhz", enumName("2.4Ghz"))
-		assert.EqualT(t, "One", enumName("+1"))
+		assert.EqualT(t, "PlusOne", enumName("+1"))
 		assert.EqualT(t, "ABHashC", enumName("a-b#c"))
 		assert.EqualT(t, "Plain", enumName("plain"))
 		assert.EqualT(t, "Equal", enumName("=="))
