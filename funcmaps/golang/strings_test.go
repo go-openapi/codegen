@@ -16,7 +16,7 @@ func TestStringsMap(t *testing.T) {
 
 	m := stringsBase()
 
-	const expectedSymbols = 12
+	const expectedSymbols = 14
 	t.Run(fmt.Sprintf("stringsBase should contain %d functions", expectedSymbols), func(*testing.T) {
 		require.Len(t, m, expectedSymbols)
 	})
@@ -25,10 +25,12 @@ func TestStringsMap(t *testing.T) {
 		symbols := []string{
 			"cleanPath",
 			"contains",
+			"fold",
 			"hasPrefix",
 			"joinFilePath",
 			"joinPath",
 			"json",
+			"mdBlock",
 			"pluralizeFirstWord",
 			"prettyjson",
 			"split",
@@ -119,4 +121,27 @@ func TestSplit(t *testing.T) {
 
 		assert.EqualT(t, "pkg TYPE", render(t, `{{ (split "." .)._0 }} {{ upper (split "." .)._1 }}`, "pkg.Type"))
 	})
+}
+
+func TestFold(t *testing.T) {
+	t.Parallel()
+
+	fold, ok := stringsBase()["fold"].(func(string) string)
+	require.TrueT(t, ok)
+
+	assert.EqualT(t, "line1 line2", fold("line1\nline2"))
+	assert.EqualT(t, "line1 line2", fold("line1\r\nline2"))
+	assert.EqualT(t, "one line", fold("one line"))
+}
+
+func TestMarkdownBlock(t *testing.T) {
+	t.Parallel()
+
+	mdBlock, ok := stringsBase()["mdBlock"].(func(string) string)
+	require.TrueT(t, ok)
+
+	assert.EqualT(t, "line1</br>line2", mdBlock("line1\nline2"))
+	assert.EqualT(t, "line1</br>line2", mdBlock("line1\r\nline2"))
+	assert.EqualT(t, "line1</br>line2", mdBlock("line1\rline2"))
+	assert.EqualT(t, "trimmed", mdBlock("  trimmed\n  "))
 }

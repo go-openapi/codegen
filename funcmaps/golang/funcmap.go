@@ -61,6 +61,10 @@ func goBase(mangler mangling.GoMangler) template.FuncMap {
 		"linePadComment":     linePadComment,
 		"blockComment":       wrapBlockComment,
 		"printGoLiteral":     printGoLiteral,
+		"arrayInitializer":   arrayInitializer,
+		"dropPackage":        dropPackage,
+		"containsPkgStr":     containsPkgStr,
+		"padSurround":        padSurround,
 	}
 
 	return goMap
@@ -69,6 +73,8 @@ func goBase(mangler mangling.GoMangler) template.FuncMap {
 func stringsBase() template.FuncMap {
 	return template.FuncMap{
 		"cleanPath":          path.Clean,
+		"fold":               fold,
+		"mdBlock":            markdownBlock,
 		"contains":           slices.Contains[[]string, string],
 		"hasPrefix":          strings.HasPrefix,
 		"joinFilePath":       filepath.Join,
