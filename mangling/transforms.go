@@ -123,20 +123,32 @@ func TargetAllCaps() TargetTransform {
 //
 // Numeral runes are verbalized through num (the mangler's configured [numbers.NumberMangler]) so their wording honors
 // the same number options as the rest of the pipeline.
-func expandRuneNames(str string, num numbers.NumberMangler) string {
+//
+// With innerOnly, a named rune that is not a letter (a symbol, an emoji) separates words when letters or digits stand
+// on both sides of it. At either end of str, it is named.
+func expandRuneNames(str string, num numbers.NumberMangler, innerOnly bool) string {
 	// Find the first rune this pass must act on: non-ASCII and not foldable (a diacritic/combining mark passes through
 	// for the fold stage). Everything before it — ASCII and foldable runes — is unchanged, so it is bulk-copied rather
 	// than re-scanned; if there is no such rune, the input is returned untouched, with no buffer and no copy.
 	start := -1
+	content := false // a letter or digit came before: only tracked with innerOnly
 	for i, r := range str {
 		if r >= utf8.RuneSelf && !foldable(r) {
 			start = i
 
 			break
 		}
+		if innerOnly && !content {
+			content = isContentRune(r)
+		}
 	}
 	if start < 0 {
 		return str
+	}
+
+	lastContent := -1
+	if innerOnly {
+		lastContent = lastContentIndex(str)
 	}
 
 	b, redeem := shared.BorrowBufferWithRedeem()
@@ -144,15 +156,22 @@ func expandRuneNames(str string, num numbers.NumberMangler) string {
 	b.Grow(2 * len(str))       // rough; the pooled buffer's capacity is recycled, so any regrow amortizes across calls
 	b.WriteString(str[:start]) // the unchanged prefix, in one copy
 
-	for _, r := range str[start:] {
+	for i, r := range str[start:] {
+		if innerOnly && !content {
+			content = isContentRune(r)
+		}
+		inner := content && start+i < lastContent // letters or digits on both sides
+
 		switch {
 		case r < utf8.RuneSelf:
 			b.WriteRune(r) // ASCII passes through (one byte)
 		default:
 			if w, ok := runewords.Word(r); ok { // the common non-ASCII case: name the rune (Greek, Cyrillic, emoji, symbol)
 				b.WriteByte(' ')
-				b.WriteString(w)
-				b.WriteByte(' ')
+				if !inner || isContentRune(r) {
+					b.WriteString(w)
+					b.WriteByte(' ')
+				}
 			} else if foldable(r) {
 				b.WriteRune(r) // foldable diacritic or combining mark: passed through for the token-level fold stage
 			} else if d, ok := asciiDigit(r); ok {
@@ -220,12 +239,20 @@ func init() {
 // It works directly on the string (no []rune) and only allocates once an operator is actually substituted: an input
 // with a lead byte but no operator (e.g. "a-b") passes through untouched and allocation-free. A map lookup happens only
 // at a lead byte (or any non-ASCII byte, which might begin a glyph); ordinary characters cost a single array lookup.
-func expandOperators(str string) string {
+//
+// With innerOnly, an operator separates words when letters or digits stand on both sides of it: "a>=b" gives "a b".
+// At either end of str, it is verbalized: ">=b" and "a>=" keep "greater or equal".
+func expandOperators(str string, innerOnly bool) string {
 	const expansionMargin = 16
 
 	var b strings.Builder
 
 	last := 0
+	content := false // a letter or digit came before: only tracked with innerOnly
+	lastContent := -1
+	if innerOnly {
+		lastContent = lastContentIndex(str)
+	}
 	for i := 0; i < len(str); {
 		c := str[i]
 
@@ -245,8 +272,10 @@ func expandOperators(str string) string {
 
 				b.WriteString(str[last:i])
 				b.WriteByte(' ')
-				b.WriteString(w)
-				b.WriteByte(' ')
+				if !content || i > lastContent {
+					b.WriteString(w)
+					b.WriteByte(' ')
+				}
 				i += size
 				last = i
 
@@ -256,9 +285,15 @@ func expandOperators(str string) string {
 
 		// ordinary byte, or a lead byte with no operator (e.g. a lone '-'): advance one rune, ASCII inline.
 		if c < utf8.RuneSelf {
+			if innerOnly && !content {
+				content = isContentRune(rune(c))
+			}
 			i++
 		} else {
-			_, size := utf8.DecodeRuneInString(str[i:])
+			r, size := utf8.DecodeRuneInString(str[i:])
+			if innerOnly && !content {
+				content = isContentRune(r)
+			}
 			i += size
 		}
 	}
@@ -270,6 +305,52 @@ func expandOperators(str string) string {
 	b.WriteString(str[last:])
 
 	return b.String()
+}
+
+// rightQuote is the typographic apostrophe (U+2019), as in "field’s".
+const rightQuote = '\u2019'
+
+// joinApostrophes drops every apostrophe (' or ’) that sits between two letters: "field's" gives "fields", "don't"
+// gives "dont". Any other apostrophe is left in place, and separates words.
+func joinApostrophes(str string) string {
+	var b strings.Builder
+	b.Grow(len(str))
+
+	var prev rune
+	for i, r := range str {
+		if (r == '\'' || r == rightQuote) && unicode.IsLetter(prev) {
+			if next, _ := utf8.DecodeRuneInString(str[i+utf8.RuneLen(r):]); unicode.IsLetter(next) {
+				continue // prev stays the letter before the apostrophe
+			}
+		}
+		b.WriteRune(r)
+		prev = r
+	}
+
+	return b.String()
+}
+
+// lastContentIndex returns the byte index of the last letter or digit of str, or -1 if there is none.
+func lastContentIndex(str string) int {
+	for end := len(str); end > 0; {
+		r, size := utf8.DecodeLastRuneInString(str[:end])
+		end -= size
+		if isContentRune(r) {
+			return end
+		}
+	}
+
+	return -1
+}
+
+// isContentRune reports whether r is a letter or a digit of any kind (Nd, Nl, No), as opposed to a symbol or a
+// separator. A symbol with such runes on both sides is inside a name, for [WithInnerSymbolsAsSeparators].
+func isContentRune(r rune) bool {
+	if r < utf8.RuneSelf {
+		return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9'
+	}
+
+	return unicode.IsLetter(r) || unicode.IsNumber(r)
 }
 
 // dashRun returns the number of '-' bytes starting at byte i.

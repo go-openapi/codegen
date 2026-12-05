@@ -240,6 +240,216 @@ func TestGoManglerHumanForms(t *testing.T) {
 	})
 }
 
+func TestGoManglerPackageStem(t *testing.T) {
+	t.Parallel()
+
+	g := MakeGoMangler()
+
+	t.Run("should produce a snake-case package name", func(t *testing.T) {
+		t.Parallel()
+
+		for in, out := range map[string]string{
+			"Pet Store":   "pet_store",
+			"ignored-tag": "ignored_tag",
+			"#donuts":     "hash_donuts",
+			"+donuts":     "plus_donuts",
+			"av2on":       "av2on",
+			"_hidden":     "hidden",
+			"":            "empty",
+		} {
+			assert.EqualTf(t, out, g.PackageStem(in), "PackageStem(%q)", in)
+		}
+	})
+
+	t.Run("should start with a letter", func(t *testing.T) {
+		t.Parallel()
+
+		assert.EqualT(t, "one_hundred_and_twenty_three_abc", g.PackageStem("123abc"))
+	})
+
+	t.Run("should keep a build-constrained suffix", func(t *testing.T) {
+		t.Parallel()
+
+		for _, in := range []string{"abc_linux", "abc_test", "x_amd64"} {
+			assert.EqualTf(t, in, g.PackageStem(in), "PackageStem(%q)", in)
+		}
+	})
+
+	t.Run("should repair the names go treats in a special way", func(t *testing.T) {
+		t.Parallel()
+
+		for in, out := range map[string]string{
+			"type":     "typepkg",
+			"len":      "lenpkg",
+			"main":     "mainpkg",
+			"internal": "internalpkg",
+			"vendor":   "vendorpkg",
+			"testdata": "testdatapkg",
+			"con":      "conpkg",
+			"v2":       "version2",
+		} {
+			assert.EqualTf(t, out, g.PackageStem(in), "PackageStem(%q)", in)
+		}
+	})
+
+	t.Run("should take the repair suffix from the option", func(t *testing.T) {
+		t.Parallel()
+
+		gs := MakeGoMangler(WithGoPackageRepairSuffix("_swagger"))
+		for in, out := range map[string]string{
+			"select":   "select_swagger",
+			"main":     "main_swagger",
+			"internal": "internal_swagger",
+			"vendor":   "vendor_swagger",
+			"v2":       "version2",
+		} {
+			assert.EqualTf(t, out, gs.PackageStem(in), "PackageStem(%q)", in)
+		}
+		short, _ := gs.Package("example.com/main")
+		assert.EqualT(t, "main_swagger", short)
+	})
+}
+
+func TestInitialismRuns(t *testing.T) {
+	t.Parallel()
+
+	g := MakeGoMangler(WithManglerOptions(WithInnerSymbolsAsSeparators(true)), WithGoInitialisms("OK"))
+
+	t.Run("should split a caps run into initialisms", func(t *testing.T) {
+		t.Parallel()
+
+		for in, out := range map[string]string{ //nolint:gosec // identifiers, not credentials
+			"IDOK":           "IDOK",
+			"HTTPAPI":        "HTTPAPI",
+			"getHTTPAPIKey":  "GetHTTPAPIKey",
+			"XMLHTTPRequest": "XMLHTTPRequest",
+		} {
+			assert.EqualTf(t, out, g.IdentExported(in), "IdentExported(%q)", in)
+		}
+		assert.EqualT(t, "httpAPI", g.IdentUnexported("HTTPAPI"))
+		assert.EqualT(t, "xml_http_request", g.FileStem("XMLHTTPRequest"))
+	})
+
+	t.Run("should leave a caps run whole when it does not split entirely", func(t *testing.T) {
+		t.Parallel()
+
+		assert.EqualT(t, "Gone", g.IdentExported("GONE"))
+		assert.EqualT(t, "HTTPS", g.IdentExported("HTTPS"))
+		assert.EqualT(t, "Idx", g.IdentExported("IDX"))
+		assert.EqualT(t, "zip", g.IdentUnexported("ZIP"))
+		assert.EqualT(t, "Ids", g.IdentExported("IDS"))
+		assert.EqualT(t, "Ccp", g.IdentExported("CCP"))
+	})
+
+	t.Run("should split off one letter beside the initialisms", func(t *testing.T) {
+		t.Parallel()
+
+		for in, out := range map[string]string{
+			"XAPIKey": "XAPIKey",
+			"AUUID":   "AUUID",
+			"HTTPV1":  "HTTPV1",
+			"APIIDs":  "APIIDs",
+		} {
+			assert.EqualTf(t, out, g.IdentExported(in), "IdentExported(%q)", in)
+		}
+	})
+
+	t.Run("should be stable on its own output", func(t *testing.T) {
+		t.Parallel()
+
+		for _, in := range []string{
+			"showPetByID OK", "get HTTP API key", "XML HTTP request", "user IDs OK",
+			"x-api-key", "x-http-request-id", "a UUID", "moby.plugins.http/v1", "api IDs",
+		} {
+			once := g.IdentExported(in)
+			assert.EqualTf(t, once, g.IdentExported(once), "IdentExported(%q)", once)
+			assert.EqualTf(t, once, g.IdentExported(g.IdentUnexported(in)), "IdentExported(IdentUnexported(%q))", in)
+		}
+	})
+}
+
+func TestApostrophes(t *testing.T) {
+	t.Parallel()
+
+	g := MakeGoMangler()
+
+	for in, out := range map[string]string{
+		"field's zones": "FieldsZones",
+		"field’s zones": "FieldsZones",
+		"don't":         "Dont",
+		"'quoted'":      "Quoted",
+		"rock 'n' roll": "RockNRoll",
+	} {
+		assert.EqualTf(t, out, g.IdentExported(in), "IdentExported(%q)", in)
+	}
+}
+
+func TestInnerSymbolsAsSeparators(t *testing.T) {
+	t.Parallel()
+
+	g := MakeGoMangler(WithManglerOptions(WithInnerSymbolsAsSeparators(true)))
+
+	t.Run("should verbalize the symbols at either end", func(t *testing.T) {
+		t.Parallel()
+
+		for in, out := range map[string]string{
+			"#donuts": "HashDonuts",
+			"!+nasty": "BangPlusNasty",
+			">=":      "GreaterOrEqual",
+			"≥ 10":    "GreaterOrEqual10",
+			"😀 hello": "GrinningFaceHello",
+			"½ price": "OneHalfPrice",
+			"rate%":   "RatePercent",
+			"50%":     "FiftyPercent",
+			"c#":      "CHash",
+			"c++":     "CIncrement", // "++" is an operator
+			"x >=":    "XGreaterOrEqual",
+			"hello 😀": "HelloGrinningFace",
+			"pets/":   "PetsSlash",
+		} {
+			assert.EqualTf(t, out, g.IdentExported(in), "IdentExported(%q)", in)
+		}
+	})
+
+	t.Run("should separate words with the symbols inside", func(t *testing.T) {
+		t.Parallel()
+
+		for in, out := range map[string]string{
+			"get /pets/{id}":   "GetPetsID",
+			"application/json": "ApplicationJSON",
+			"query#param1":     "QueryParam1",
+			"v1.EnvVarSource":  "V1EnvVarSource",
+			"a>=b":             "AB",
+			"hello 😀 world":    "HelloWorld",
+			"acme © 2024":      "Acme2024",
+		} {
+			assert.EqualTf(t, out, g.IdentExported(in), "IdentExported(%q)", in)
+		}
+		assert.EqualT(t, "repro-1897", g.Kebabize("repro #1897"))
+		assert.EqualT(t, "get_pets", g.FileStem("get /pets"))
+	})
+
+	t.Run("should keep letters and numerals inside", func(t *testing.T) {
+		t.Parallel()
+
+		assert.EqualT(t, "BetaAlpha", g.IdentExported("beta α"))
+		assert.EqualT(t, "PriceOneHalfOff", g.IdentExported("price ½ off"))
+	})
+
+	t.Run("should keep distinct names distinct", func(t *testing.T) {
+		t.Parallel()
+
+		assert.NotEqualT(t, g.IdentExported("rate"), g.IdentExported("rate%"))
+		assert.NotEqualT(t, g.IdentExported("get /pets"), g.IdentExported("get /pets/"))
+	})
+
+	t.Run("should be off by default", func(t *testing.T) {
+		t.Parallel()
+
+		assert.EqualT(t, "GetSlashPets", MakeGoMangler().IdentExported("get /pets"))
+	})
+}
+
 func TestGoManglerFileStem(t *testing.T) {
 	t.Parallel()
 

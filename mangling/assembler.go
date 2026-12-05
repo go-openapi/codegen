@@ -5,6 +5,7 @@ package mangling
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -45,10 +46,25 @@ func (m Mangler) assemble(t *tokens.Tokens, target TargetTransform) string {
 
 	firstWord := true
 	wrote := false
+	content := false // a word, initialism or number was written before the current token
+
+	// lastContent is the index of the last word, initialism or number: a symbol before it has content after it.
+	lastContent := -1
+	if m.innerSymbolsAsSeparators {
+		for i := t.Len() - 1; i >= 0; i-- {
+			if t.Kind(i) != tokens.KindSymbol {
+				lastContent = i
+
+				break
+			}
+		}
+	}
+
+	prevEnd := -1 // where the previous token ends in the input runes
 
 	// writeSep emits the separator before a non-glued, non-first token.
-	// Number tokens glue to the preceding token (no separator), so "simple 1" => "simple1", while a following word still
-	// separates ("simple1_text2") and a leading number is separated by the word after it.
+	// A number glues to the token right before it in the input ("v4", "k8s"), and is separated from it otherwise:
+	// "simple 1" => "simple_1", "v1.2" => "v1_2" in snake case. In an identifier there is no separator, so both glue.
 	writeSep := func(glue bool) {
 		if wrote && !glue && target.separator != "" {
 			b.WriteString(target.separator)
@@ -69,6 +85,9 @@ func (m Mangler) assemble(t *tokens.Tokens, target TargetTransform) string {
 
 	for i := range t.Len() {
 		runes, override := t.Span(i)
+		start, end := t.Bounds(i)
+		adjacent := start == prevEnd
+		prevEnd = end
 
 		switch t.Kind(i) {
 		case tokens.KindWord:
@@ -77,8 +96,10 @@ func (m Mangler) assemble(t *tokens.Tokens, target TargetTransform) string {
 			}
 			writeSep(false)
 			writeCased(&b, runes, override, nextCasing())
+			content = true
 		case tokens.KindInitialism:
 			writeSep(false)
+			content = true
 			// An initialism follows the target's casing *intent*, except title-casing preserves its canonical form: lower →
 			// lowercase (snake, and leading in unexported → "httpGet"), upper → uppercase, title/as-is → canonical
 			// ("getHTTP", not "getHttp").
@@ -92,20 +113,36 @@ func (m Mangler) assemble(t *tokens.Tokens, target TargetTransform) string {
 			}
 			writeCased(&b, runes, override, c)
 		case tokens.KindNumber:
-			writeSep(true) // glue to the preceding token
-			writeCased(&b, runes, override, casingAsIs)
+			writeSep(adjacent) // glue to the preceding token only when nothing stood between them
+			content = true
+			// A number keeps the case of the letters it holds ("k8s" => "K8s"), except for an all-caps target ("K8S").
+			// A number that holds letters counts as a word: it takes the first-word slot ("2nd" in camelCase).
+			c := casingAsIs
+			if hasLetter(runes, override) && nextCasing() == casingUpper {
+				c = casingUpper
+			}
+			writeCased(&b, runes, override, c)
 		case tokens.KindSymbol:
+			written := false
 			switch target.symbolPolicy {
 			case symbolDrop:
 				// elide
 			case symbolKeep:
 				writeSep(false)
 				writeCased(&b, runes, override, casingAsIs)
+				written = true
 			default: // symbolVerbalize (the zero-value default)
+				if m.innerSymbolsAsSeparators && content && i < lastContent {
+					break // an inner symbol separates words, like a space
+				}
 				if w, ok := m.symbolWords[runes[0]]; ok {
 					writeSep(false)
 					writeStringCased(&b, w, nextCasing())
+					written = true
 				}
+			}
+			if !written {
+				prevEnd = -1 // a dropped symbol separates: the next number does not glue across it
 			}
 		default:
 			panic(fmt.Errorf("internal error: invalid tokenKind: %v", t.Kind(i)))
@@ -113,6 +150,15 @@ func (m Mangler) assemble(t *tokens.Tokens, target TargetTransform) string {
 	}
 
 	return b.String()
+}
+
+// hasLetter reports whether a token's content (its rune span, or its override string) holds a letter.
+func hasLetter(runes []rune, override string) bool {
+	if override != "" {
+		return strings.IndexFunc(override, unicode.IsLetter) >= 0
+	}
+
+	return slices.ContainsFunc(runes, unicode.IsLetter)
 }
 
 // writeCased writes a token's content (its rune span, or its override string) to b, applying the casing per rune — no

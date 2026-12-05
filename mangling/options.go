@@ -34,6 +34,8 @@ type (
 		// dual-purpose: its keys drive segmentation (a rune in the set is a symbol token, not a separator) and its values
 		// drive verbalization (the word the assembler emits). Customized via WithSymbolWords.
 		symbolWords map[rune]string
+
+		innerSymbolsAsSeparators bool // a symbol or operator with letters or digits on both sides separates words
 	}
 
 	goOptions struct {
@@ -46,6 +48,7 @@ type (
 		fileSuffixes     map[string]struct{}
 		reservedSuffix   string                 // appended to an ident colliding with a reserved word (default "Var")
 		fileRepairSuffix string                 // appended to a file stem ending in a GOOS/GOARCH/test suffix (default "swagger")
+		pkgRepairSuffix  string                 // appended to a package name go treats in a special way (default "pkg")
 		identFallback    string                 // word used when an identifier reduces to nothing (default "empty")
 		numberOpts       []numbers.NumberOption // configure the NumberMangler used by ConstName / leading-digit verbalization
 	}
@@ -121,6 +124,9 @@ func buildGoOptions(o goOptions, opts []GoOption) goOptions {
 	}
 	if o.reservedSuffix == "" {
 		o.reservedSuffix = "Var" // go-swagger's convention: "type" -> "typeVar"
+	}
+	if o.pkgRepairSuffix == "" {
+		o.pkgRepairSuffix = "pkg" // "main" -> "mainpkg"
 	}
 	if o.fileRepairSuffix == "" {
 		o.fileRepairSuffix = "swagger" // "test.go" -> "test_swagger.go"
@@ -206,6 +212,25 @@ func WithSymbolWords(words map[rune]string) Option {
 	}
 }
 
+// WithInnerSymbolsAsSeparators makes a symbol, an operator or a named symbol rune (emoji, ©) separate words like a
+// space does, when letters or digits stand on both sides of it. At either end of a name, it is verbalized as usual.
+//
+// It suits names built from paths, media types and free text, where a symbol inside the name carries no meaning:
+//
+//	"get /pets/{id}" -> "GetPetsID"   (instead of "GetSlashPetsSlashID")
+//	"query#param1"   -> "QueryParam1" (instead of "QueryHashParam1")
+//	"#donuts"        -> "HashDonuts"  (unchanged: the symbol leads)
+//	"rate%"          -> "RatePercent" (unchanged: the symbol trails)
+//
+// It is off by default. Applies to the base [Mangler] and, via [WithManglerOptions], to the [GoMangler].
+func WithInnerSymbolsAsSeparators(enabled bool) Option {
+	return func(o options) options {
+		o.innerSymbolsAsSeparators = enabled
+
+		return o
+	}
+}
+
 // WithASCIIFolding toggles folding of Latin diacritics to ASCII (é→e, ñ→n, ß→ss, combining marks stripped).
 //
 // It is off by default in the base [Mangler] and on by default in the [GoMangler] (gosmopolitan-clean output).
@@ -265,6 +290,19 @@ func WithGoIdentFallback(word string) GoOption {
 func WithGoReservedSuffix(suffix string) GoOption {
 	return func(o goOptions) goOptions {
 		o.reservedSuffix = suffix
+
+		return o
+	}
+}
+
+// WithGoPackageRepairSuffix sets the suffix appended to a package name that go treats in a special way: a go keyword
+// or builtin function, "main", "internal", "vendor", "testdata", or (for a module) a Windows device name. The suffix is
+// appended as is (default "pkg": "main" → "mainpkg"). Pass "_swagger" to get "main_swagger".
+//
+// It applies to [GoMangler.Package], [GoMangler.PackageWithParts], [GoMangler.PackageStem] and [GoMangler.Module].
+func WithGoPackageRepairSuffix(suffix string) GoOption {
+	return func(o goOptions) goOptions {
+		o.pkgRepairSuffix = suffix
 
 		return o
 	}

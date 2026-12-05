@@ -44,10 +44,10 @@ func TestOperatorVerbalization(t *testing.T) {
 		t.Parallel()
 
 		g := MakeGoMangler()
-		assert.EqualT(t, "AEqualB", g.ConstName("a = b"))             // single '=' → "equal", consistent with "=="
-		assert.EqualT(t, "FiftyPercent", g.ConstName("50%"))          // '%' unaffected
-		assert.EqualT(t, "MyName", g.ConstName("my-name"))            // lone '-' is a separator
-		assert.EqualT(t, "plain text", expandOperators("plain text")) // fast path: no operator lead char
+		assert.EqualT(t, "AEqualB", g.ConstName("a = b"))                    // single '=' → "equal", consistent with "=="
+		assert.EqualT(t, "FiftyPercent", g.ConstName("50%"))                 // '%' unaffected
+		assert.EqualT(t, "MyName", g.ConstName("my-name"))                   // lone '-' is a separator
+		assert.EqualT(t, "plain text", expandOperators("plain text", false)) // fast path: no operator lead char
 	})
 }
 

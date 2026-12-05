@@ -26,6 +26,53 @@ func TestSegment(t *testing.T) {
 	)
 }
 
+func TestSegmentLettersAfterDigits(t *testing.T) {
+	t.Parallel()
+
+	tk := Tokenizer{Separator: spaceSep}
+
+	for in, want := range map[string][]string{
+		"k8s":      {"k", "8s"},
+		"av2on":    {"av", "2on"},
+		"v2beta1":  {"v", "2beta1"},
+		"item 2nd": {"item", "2nd"},
+		"2FA":      {"2", "FA"}, // an upper-case letter starts a word
+		"v2Beta":   {"v", "2", "Beta"},
+		"abc٣def":  {"abc", "٣def"}, // any decimal digit (Nd) counts
+		"x²y":      {"x", "²", "y"}, // a numeral (No) is a symbol, not a digit
+	} {
+		got := slices.Collect(tk.Tokenize(in))
+		assert.Truef(t, slices.Equal(want, got), "Tokenize(%q): want %v, got %v", in, want, got)
+	}
+
+	tokens := Borrow("k8s")
+	defer tokens.Redeem()
+	tk.Segment(&tokens)
+	assert.EqualT(t, KindNumber, tokens.Kind(1))
+}
+
+func TestSplit(t *testing.T) {
+	t.Parallel()
+
+	tk := Tokenizer{Separator: spaceSep}
+	tokens := Borrow("a XMLHTTP b")
+	defer tokens.Redeem()
+	tk.Segment(&tokens)
+
+	assert.EqualT(t, 3, tokens.Split(1, 5, 7))
+	assert.EqualT(t, 5, tokens.Len())
+
+	got := make([]string, 0, tokens.Len())
+	for i := range tokens.Len() {
+		got = append(got, tokens.Text(i))
+	}
+	assert.Truef(t, slices.Equal([]string{"a", "XML", "HT", "TP", "b"}, got), "got %v", got)
+	assert.EqualT(t, KindWord, tokens.Kind(2))
+
+	assert.EqualT(t, 1, tokens.Split(0)) // no cut: unchanged
+	assert.EqualT(t, 5, tokens.Len())
+}
+
 func TestKindAndSpan(t *testing.T) {
 	t.Parallel()
 

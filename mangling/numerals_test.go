@@ -86,8 +86,9 @@ func leadingSignCases() iter.Seq[numeralAsciifyCase] {
 		{"-1", "MinusOne"},
 		{"-5", "MinusFive"},
 		{"-3.14", "MinusThreeDotOneFour"},
-		{"+1", "One"}, // positive sign is dropped (positive is the default)
-		{"+2", "Two"},
+		{"+1", "PlusOne"}, // the sign is spelled out, so "+1" and "1" give different names
+		{"+2", "PlusTwo"},
+		{"+1.5", "PlusOneDotFive"},
 	})
 }
 

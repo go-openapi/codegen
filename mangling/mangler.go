@@ -4,6 +4,7 @@
 package mangling
 
 import (
+	"strings"
 	"unicode/utf8"
 
 	"github.com/go-openapi/codegen/mangling/internal/tokens"
@@ -152,9 +153,11 @@ func (m Mangler) AllCaps(str string) string {
 // the input once and returns it untouched — neither pre-pass runs and neither re-scans. A glyph operator (≠, ≤, →) is
 // non-ASCII but its UTF-8 lead byte (0xE2/0xC2) is an operator lead, so it still flags hasOperator.
 //
+// An apostrophe between two letters is dropped first, so "field's" reads as one word: "fields".
+//
 // Diacritics and combining marks are left for the token-level foldASCII stage; this is a neutral Mangler capability.
 func (m Mangler) asciifyInput(str string) string {
-	var hasOperator, hasNonASCII bool
+	var hasOperator, hasNonASCII, hasApostrophe bool
 
 	for i := 0; i < len(str); i++ {
 		c := str[i]
@@ -166,17 +169,25 @@ func (m Mangler) asciifyInput(str string) string {
 			hasOperator = true
 		}
 
-		if hasOperator && hasNonASCII {
+		if c == '\'' {
+			hasApostrophe = true
+		}
+
+		if hasOperator && hasNonASCII && hasApostrophe {
 			break
 		}
 	}
 
+	if hasApostrophe || (hasNonASCII && strings.ContainsRune(str, rightQuote)) {
+		str = joinApostrophes(str)
+	}
+
 	if hasOperator {
-		str = expandOperators(str)
+		str = expandOperators(str, m.innerSymbolsAsSeparators)
 	}
 
 	if m.asciify && hasNonASCII {
-		str = expandRuneNames(str, m.num)
+		str = expandRuneNames(str, m.num, m.innerSymbolsAsSeparators)
 	}
 
 	return str
