@@ -5,7 +5,7 @@ name-oriented manglers it does its own number-aware scanning (it needs to see de
 digit-group separators that the general tokenizer would drop), so it stands on its own.
 
 ```go
-import "github.com/go-openapi/swag/mangling/v2/numbers"
+import "github.com/go-openapi/codegen/mangling/numbers"
 
 nm := numbers.MakeNumberMangler()
 nm.NumberWords("42")   // "forty two"

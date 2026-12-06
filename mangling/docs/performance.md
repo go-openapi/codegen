@@ -24,7 +24,7 @@ It reports a custom **`ns/token`** metric (`elapsed / b.N / n`). A flat `ns/toke
 linear scaling; a rising `ns/token` would flag super-linear behaviour.
 
 ```sh
-go test -run '^$' -bench BenchmarkGoIdentUnexportedScaling -benchmem ./mangling/v2
+go test -run '^$' -bench BenchmarkGoIdentUnexportedScaling -benchmem ./mangling
 ```
 
 ## Results
