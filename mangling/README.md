@@ -7,7 +7,7 @@ It supersedes `github.com/go-openapi/swag/mangling` (v0.x) with an equivalent jo
 stricter, more robust, faster implementation. See [differences with v1](docs/v1-differences.md).
 
 ```go
-import "github.com/go-openapi/swag/mangling/v2"
+import "github.com/go-openapi/codegen/mangling"
 ```
 
 ## The three manglers
@@ -51,7 +51,7 @@ Manglers are immutable values, configured with functional options at constructio
 - [Numbers](docs/numbers.md) — cardinals, fractions, digit-group reconstruction.
 - [Differences with v1](docs/v1-differences.md) — migration and rationale.
 
-Full API reference: [pkg.go.dev](https://pkg.go.dev/github.com/go-openapi/swag/mangling/v2).
+Full API reference: [pkg.go.dev](https://pkg.go.dev/github.com/go-openapi/codegen/mangling).
 
 ## Not supported
 
