@@ -240,6 +240,51 @@ func TestGoManglerHumanForms(t *testing.T) {
 	})
 }
 
+func TestGoManglerJSONName(t *testing.T) {
+	t.Parallel()
+
+	g := MakeGoMangler()
+
+	t.Run("should case an initialism like any other word", func(t *testing.T) {
+		t.Parallel()
+
+		for _, c := range []struct{ in, want string }{
+			{"ID", "id"},
+			{"CreatedAt", "createdAt"},
+			{"ExternalID", "externalId"},
+			{"HTTPServer", "httpServer"},
+			{"GetURLs", "getUrls"},
+			{"XMLHTTPRequest", "xmlHttpRequest"},
+			{"IsOK", "isOk"},
+			{"A1B2", "a1B2"},
+			{"subnet_cidr", "subnetCidr"},
+		} {
+			assert.EqualT(t, c.want, g.JSONName(c.in), c.in)
+		}
+	})
+
+	t.Run("should keep an initialism run whole where Camelize splits it", func(t *testing.T) {
+		t.Parallel()
+
+		assert.EqualT(t, "getUrLs", g.Camelize("GetURLs"))
+		assert.EqualT(t, "getUrls", g.JSONName("GetURLs"))
+	})
+
+	t.Run("should not repair a name that is not a go identifier", func(t *testing.T) {
+		t.Parallel()
+
+		assert.EqualT(t, "type", g.JSONName("Type"))
+		assert.EqualT(t, "", g.JSONName(""))
+	})
+
+	t.Run("should fold to ASCII only when folding is on", func(t *testing.T) {
+		t.Parallel()
+
+		assert.EqualT(t, "resume", g.JSONName("Résumé"))
+		assert.EqualT(t, "résumé", MakeGoMangler(WithManglerOptions(WithASCIIFolding(false))).JSONName("Résumé"))
+	})
+}
+
 func TestGoManglerPackageStem(t *testing.T) {
 	t.Parallel()
 

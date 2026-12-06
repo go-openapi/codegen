@@ -41,6 +41,7 @@ The manglers are now immutable values built with functional options (`MakeXxx` r
 | `ToCommandName` | `Mangler.Kebabize` | kebab-case |
 | `ToHumanNameLower` | `GoMangler.Humanize` | lower-case words, initialisms kept: `get HTTP status` |
 | `ToHumanNameTitle` | `GoMangler.Titleize` | title case, initialisms kept |
+| `ToJSONName` | `GoMangler.JSONName` | camelCase, initialisms cased as words: `externalId`, `getUrls` |
 | `Camelize` | `Mangler.Camelize` | unchanged in spirit |
 | `AddInitialisms` (mutation) | `WithGoInitialisms` (option) | construction-time, concurrency-safe |
 | `WithInitialisms` | `UseGoInitialisms` | replace the initialism set |
@@ -63,5 +64,5 @@ New in v2, with no v1 equivalent:
   is safe, and there is no per-call mutation.
 - ASCII folding is **on by default** in the `GoMangler` (it was absent in v1). If you relied on
   Unicode passing through, opt out with `WithASCIIFolding(false)`.
-- Struct-tag-based JSON field naming (v1's `ToJSONName` territory) lives in the separate `jsonname`
-  package; the mangler's job is name casing, not tag inference.
+- `GoMangler.JSONName` derives a JSON name from a go name, as v1's `ToJSONName` did. Reading
+  struct tags is not the mangler's job.

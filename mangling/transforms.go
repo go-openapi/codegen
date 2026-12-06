@@ -29,7 +29,8 @@ type TargetTransform struct {
 	separator    string       // "", "_", "-", " ", "."
 	symbolPolicy symbolPolicy // drop | verbalize | keep
 
-	keepInitialisms bool // initialisms keep their canonical casing whatever the word casing (human-readable targets)
+	keepInitialisms    bool // initialisms keep their canonical casing whatever the word casing (human-readable targets)
+	initialismsAsWords bool // initialisms are cased like any other word: "Http", not "HTTP" (JSON names)
 }
 
 // MakeTargetTransform builds a custom [TargetTransform].
@@ -92,6 +93,11 @@ func TargetKebab() TargetTransform {
 // TargetCamel produces joined tokens with a lower-case first token and the rest capitalized ("camelCase").
 func TargetCamel() TargetTransform {
 	return TargetTransform{firstCasing: casingLower, restCasing: casingTitle}
+}
+
+// targetJSONName produces camelCase in which an initialism is cased like any other word: "externalId".
+func targetJSONName() TargetTransform {
+	return TargetTransform{firstCasing: casingLower, restCasing: casingTitle, initialismsAsWords: true}
 }
 
 // TargetPascal produces joined tokens, each capitalized ("PascalCase").

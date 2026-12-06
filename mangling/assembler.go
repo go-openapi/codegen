@@ -100,6 +100,11 @@ func (m Mangler) assemble(t *tokens.Tokens, target TargetTransform) string {
 		case tokens.KindInitialism:
 			writeSep(false)
 			content = true
+			if target.initialismsAsWords {
+				writeCased(&b, runes, override, nextCasing())
+
+				break
+			}
 			// An initialism follows the target's casing *intent*, except title-casing preserves its canonical form: lower →
 			// lowercase (snake, and leading in unexported → "httpGet"), upper → uppercase, title/as-is → canonical
 			// ("getHTTP", not "getHttp").

@@ -186,6 +186,21 @@ func (g GoMangler) Titleize(str string) string {
 	return g.identifier(str, TargetTitle())
 }
 
+// JSONName produces a camelCase JSON name: the first word in lower case, and every other word with its first letter in
+// upper case and the rest in lower case, an initialism included.
+//
+//	JSONName("ExternalID") == "externalId"
+//	JSONName("GetURLs")    == "getUrls"
+//
+// It finds words as [GoMangler.Humanize] does, so a known initialism stays one word. [Mangler.Camelize] knows no
+// initialisms, and splits "URLs" in two: "getUrLs".
+//
+// Unlike [GoMangler.IdentUnexported], JSONName keeps no initialism in upper case and repairs nothing: a JSON name need
+// not be a valid go identifier.
+func (g GoMangler) JSONName(str string) string {
+	return g.identifier(str, targetJSONName())
+}
+
 // FileStem produces a file name stem from a bare name.
 //
 // Every rune of the input is mangled, so no directory or extension survives: separators and symbols read as they do in
