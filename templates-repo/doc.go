@@ -70,6 +70,13 @@
 // Sources are read in the order they are declared, and the last declaration of a name wins.
 // There is no other precedence rule: a source cannot mark a template as final.
 //
+// To override one "define" and keep the rest of its asset, declare an asset at the address of the
+// define, holding its body and no "define" statement. It keeps the bare name of the define, so a
+// template calling {{ template "inner-macro" }} reaches the override:
+//
+//	server/fred.gotmpl              holding {{define "inner-macro"}}
+//	server/fred/inner-macro.gotmpl  from a later source, overrides it
+//
 // Stack whole sets of templates on the file system, not in the repository. Merge them into one
 // [io/fs.FS] with [github.com/go-openapi/swag/fileutils.NewOverlayFS], then pass the result to
 // [FromFS].
