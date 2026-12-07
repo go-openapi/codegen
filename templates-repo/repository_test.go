@@ -214,6 +214,48 @@ func TestOverride(t *testing.T) {
 		assert.Equal(t, "user=[OVERRIDDEN]", render(t, r, "user"))
 	})
 
+	t.Run("should override a define with an asset at its address, and keep its bare name", func(t *testing.T) {
+		// the asset declares the define's address, but no define statement: other assets still call the bare name
+		r, err := New(
+			FromFS(fstest.MapFS{
+				"schema.gotmpl": {Data: []byte(`{{define "schemaBody"}}DEFAULT{{end}}schema=[{{template "schemaBody"}}]`)},
+				"user.gotmpl":   {Data: []byte(`user=[{{template "schemaBody"}}]`)},
+			}, ""),
+			FromTemplate("schema/schemaBody.gotmpl", []byte(`OVERRIDDEN`)),
+		)
+		require.NoError(t, err)
+
+		assert.Equal(t, "OVERRIDDEN", render(t, r, "schemaSchemaBody"))
+		assert.Equal(t, "schema=[OVERRIDDEN]", render(t, r, "schema"))
+		assert.Equal(t, "user=[OVERRIDDEN]", render(t, r, "user"))
+	})
+
+	t.Run("should keep the bare name of an overridden define in a subdirectory", func(t *testing.T) {
+		r, err := New(
+			FromFS(fstest.MapFS{
+				"server/parameter.gotmpl": {Data: []byte(`{{define "binder"}}DEFAULT{{end}}`)},
+				"server/operation.gotmpl": {Data: []byte(`op=[{{template "binder"}}]`)},
+			}, ""),
+			FromTemplate("server/parameter/binder.gotmpl", []byte(`OVERRIDDEN`)),
+		)
+		require.NoError(t, err)
+
+		assert.Equal(t, "op=[OVERRIDDEN]", render(t, r, "serverOperation"))
+	})
+
+	t.Run("should keep the bare name when a clone overrides the define", func(t *testing.T) {
+		r, err := New(FromFS(fstest.MapFS{
+			"schema.gotmpl": {Data: []byte(`{{define "schemaBody"}}DEFAULT{{end}}`)},
+			"user.gotmpl":   {Data: []byte(`user=[{{template "schemaBody"}}]`)},
+		}, ""))
+		require.NoError(t, err)
+
+		clone, err := Clone(r, FromTemplate("schema/schemaBody.gotmpl", []byte(`OVERRIDDEN`)))
+		require.NoError(t, err)
+
+		assert.Equal(t, "user=[OVERRIDDEN]", render(t, clone, "user"))
+	})
+
 	t.Run("should refuse an override that would silently not replace", func(t *testing.T) {
 		_, err := New(
 			FromFS(fstest.MapFS{"leaf.gotmpl": {Data: []byte("DEFAULT")}}, ""),

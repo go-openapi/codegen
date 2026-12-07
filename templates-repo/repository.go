@@ -476,11 +476,18 @@ func parseAssets(assets []asset, settings options, permissive bool) (parsedAsset
 				return parsedAssets{}, err
 			}
 
+			declaring, named := owner, bare
+			if overridden := parsed.declared[address]; bare == "" && overridden != nil && overridden.isDefine() {
+				// an asset overriding a define, as schema/schemaBody.gotmpl overrides the "schemaBody" of
+				// schema.gotmpl, stands for that define: other assets still call it by its bare name
+				declaring, named = overridden.owner, overridden.bare
+			}
+
 			declaredHere[address] = &declared{
 				address:   address,
 				key:       TemplateName(address),
-				owner:     owner,
-				bare:      bare,
+				owner:     declaring,
+				bare:      named,
 				assetPath: item.path,
 				layer:     item.layer,
 				tree:      tree,
