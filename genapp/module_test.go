@@ -136,6 +136,16 @@ func TestInitModule(t *testing.T) {
 		assert.Nil(t, parseMod(t, dir).Toolchain, "as go mod init writes none")
 	})
 
+	t.Run("should accept a module path with no dot, as go mod init does", func(t *testing.T) {
+		t.Parallel()
+
+		dir := t.TempDir()
+		app := newApp(t, genapp.WithOutputPath(dir))
+
+		require.NoError(t, app.InitModule(genapp.WithModulePath("petstore-gen")))
+		assert.EqualT(t, "petstore-gen", parseMod(t, dir).Module.Mod.Path)
+	})
+
 	t.Run("should create the module directory", func(t *testing.T) {
 		t.Parallel()
 

@@ -36,8 +36,9 @@ type requirement struct {
 
 // WithModulePath names the module, as the argument to "go mod init" does.
 //
-// The path is cleaned and slash-separated, and it is checked the way the go command checks it, so a
-// path no module could have is reported here rather than by the first build.
+// The path is cleaned and slash-separated, and it is checked as an import path, as "go mod init" checks
+// it. A path such as "petstore", with no dot in its first element, is accepted: "go mod init" takes it,
+// though "go get" cannot download such a module.
 func WithModulePath(pth string) ModOption {
 	return func(o modOptions) modOptions {
 		o.modulePath = path.Clean(filepath.ToSlash(pth))
@@ -143,7 +144,9 @@ func applyModWithDefaults(opts []ModOption) (modOptions, error) {
 		return o, fmt.Errorf("a module path is required, see WithModulePath: %w", ErrGenApp)
 	}
 
-	if err := module.CheckPath(o.modulePath); err != nil {
+	// module.CheckPath wants a dot in the first element, as a module to download needs. "go mod init"
+	// takes any import path, and so does InitModule.
+	if err := module.CheckImportPath(o.modulePath); err != nil {
 		return o, fmt.Errorf("%q is not a module path: %w: %w", o.modulePath, err, ErrGenApp)
 	}
 
