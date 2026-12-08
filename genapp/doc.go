@@ -99,6 +99,10 @@
 //		genapp.WithRequire("github.com/go-openapi/strfmt", "v0.24.0", false),
 //	)
 //
+// The package function [InitModule] does the same in any directory, with no [GoGenApp]:
+//
+//	err := genapp.InitModule("./gen", genapp.WithModulePath("example.com/petstore/gen"))
+//
 // [GoGenApp.TidyModule] runs "go mod tidy", and is the one thing here that needs a Go toolchain:
 //
 //	err := app.TidyModule(ctx, genapp.WithTidyGoVersion("1.25.0"))

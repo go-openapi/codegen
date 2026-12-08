@@ -15,20 +15,38 @@ import (
 // goModFile is "go.mod". The go command reads a module definition from a file of that name.
 const goModFile = "go.mod"
 
-// InitModule writes a go.mod in the output path, as "go mod init" would.
+// InitModule writes a go.mod in dir, as "go mod init" would.
 //
 // It writes the module path, the go directive, the toolchain directive when [WithToolchain] asks
-// for one, and whatever [WithRequire] declared, formatted the way the go command formats a go.mod. It runs no command and reads no environment, so a generator can
-// lay down a buildable module on a machine with no Go toolchain installed, and the file it produces
-// does not depend on the one that is installed.
+// for one, and the requirements declared with [WithRequire], formatted the way the go command
+// formats a go.mod. It runs no command and reads no environment, so a generator can lay down a
+// buildable module on a machine with no Go toolchain installed, and the file it produces does not
+// depend on the one that is installed.
 //
-// What it does not do is resolve anything. "go mod init" fills nothing in either; the versions a
-// module ends up with come from "go mod tidy", which needs the toolchain and the network. Declare
-// what the templates import with [WithRequire] and tidy has somewhere to start.
+// InitModule resolves nothing, and neither does "go mod init". Versions come from "go mod tidy",
+// which needs the toolchain and the network. Declare what the templates import with [WithRequire]
+// to give tidy versions to start from.
 //
-// A go.mod already in the output path is left alone and reported as [fs.ErrExist], unless
-// [WithReplaceExisting] says otherwise.
+// InitModule creates dir if needed. A go.mod already in dir is left alone and reported as
+// [fs.ErrExist], unless [WithReplaceExisting] is set. The write goes through an [os.Root] opened on
+// dir, so a symbolic link at go.mod is never followed.
+//
+// InitModule needs no [GoGenApp]. Use [GoGenApp.InitModule] to write into the app's output path,
+// confined by [WithRoot].
+func InitModule(dir string, opts ...ModOption) error {
+	return initModule("", dir, opts)
+}
+
+// InitModule writes a go.mod in the output path, as the package function [InitModule] does in a
+// directory.
+//
+// The write is confined by [WithRoot] when it is set, like every write of a [GoGenApp].
 func (g *GoGenApp) InitModule(opts ...ModOption) error {
+	return initModule(g.root, g.outputPath, opts)
+}
+
+// initModule writes the go.mod in output, confined to rootDir. See [openRoot].
+func initModule(rootDir, output string, opts []ModOption) error {
 	o, err := applyModWithDefaults(opts)
 	if err != nil {
 		return err
@@ -39,7 +57,7 @@ func (g *GoGenApp) InitModule(opts ...ModOption) error {
 		return err
 	}
 
-	root, down, err := g.openRoot()
+	root, down, err := openRoot(rootDir, output)
 	if err != nil {
 		return err
 	}
@@ -48,8 +66,8 @@ func (g *GoGenApp) InitModule(opts ...ModOption) error {
 	written := destination{
 		root:      root,
 		rel:       filepath.Join(down, goModFile),
-		target:    filepath.Join(g.outputPath, goModFile),
-		displayed: filepath.Join(g.outputPath, goModFile),
+		target:    filepath.Join(output, goModFile),
+		displayed: filepath.Join(output, goModFile),
 	}
 
 	if err := checkModuleAbsent(written, o); err != nil {
@@ -58,7 +76,7 @@ func (g *GoGenApp) InitModule(opts ...ModOption) error {
 
 	if down != "." {
 		if err := root.MkdirAll(down, dirPerm); err != nil {
-			return fmt.Errorf("cannot create the module directory %q: %w: %w", g.outputPath, err, ErrGenApp)
+			return fmt.Errorf("cannot create the module directory %q: %w: %w", output, err, ErrGenApp)
 		}
 	}
 

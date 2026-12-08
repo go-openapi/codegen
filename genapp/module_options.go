@@ -16,7 +16,7 @@ import (
 )
 
 type (
-	// ModOption configures the go.mod [GoGenApp.InitModule] writes.
+	// ModOption configures the go.mod [InitModule] and [GoGenApp.InitModule] write.
 	ModOption func(modOptions) modOptions
 
 	modOptions struct {
@@ -93,7 +93,7 @@ func WithRequire(pth, version string, indirect bool) ModOption {
 
 // WithReplaceExisting overwrites a go.mod that is already there.
 //
-// Without it [GoGenApp.InitModule] leaves an existing file alone and reports [fs.ErrExist], as
+// Without it [InitModule] leaves an existing file alone and reports [fs.ErrExist], as
 // "go mod init" does.
 func WithReplaceExisting(replace bool) ModOption {
 	return func(o modOptions) modOptions {
