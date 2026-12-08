@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/go-openapi/codegen/formatting/internal/std"
 )
 
 // ImportedPackageName returns the single identifier a generator should qualify importPath with.
@@ -34,6 +36,24 @@ func ImportedPackageName(importPath string) string {
 
 	return names[0]
 }
+
+// IsStandardLibrary reports whether importPath names a package of the standard library.
+//
+// It looks the path up in a table generated from "go list std" on the release named by
+// [StandardLibraryRelease]. A package added by a later Go release is missing from the table, and
+// IsStandardLibrary returns false for it until the table is regenerated.
+//
+// It does not guess from the shape of the path: "myapp/models" has no dot in its first element, as
+// standard library paths do, and IsStandardLibrary returns false for it.
+func IsStandardLibrary(importPath string) bool {
+	_, ok := std.Name(importPath)
+
+	return ok
+}
+
+// StandardLibraryRelease names the Go release the standard library table was generated from, as in
+// "go1.27". See [IsStandardLibrary].
+const StandardLibraryRelease = std.GeneratedFor
 
 // importedPackageNames lists every name the package at importPath could already declare, guessed from
 // the path.

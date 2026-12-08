@@ -125,6 +125,44 @@ func TestImportsReport(t *testing.T) {
 		assert.Contains(t, report.String(), "bytes (bytes) used")
 	})
 
+	t.Run("should list the kept imports outside the standard library", func(t *testing.T) {
+		t.Parallel()
+
+		report := reportOf(t, `package p
+
+import "C"
+
+import (
+	"bytes"
+	"strings"
+
+	"github.com/go-openapi/strfmt"
+	"github.com/go-openapi/swag"
+	_ "github.com/lib/pq"
+	. "github.com/onsi/gomega"
+	unused "example.com/unused"
+	apps "k8s.io/api/apps/v1"
+)
+
+var _ bytes.Buffer
+var _ apps.Deployment
+var _ = swag.String
+`)
+
+		paths := make([]string, 0, len(report.External()))
+		for _, record := range report.External() {
+			paths = append(paths, record.Path)
+		}
+
+		assert.Equal(t, []string{
+			"github.com/go-openapi/strfmt", // in doubt
+			"github.com/go-openapi/swag",   // used, name guessed
+			"github.com/lib/pq",            // blank
+			"github.com/onsi/gomega",       // dot
+			"k8s.io/api/apps/v1",           // used, aliased
+		}, paths, "C, the standard library and the pruned example.com/unused are left out")
+	})
+
 	t.Run("should survive being nil", func(t *testing.T) {
 		t.Parallel()
 
@@ -132,6 +170,7 @@ func TestImportsReport(t *testing.T) {
 
 		assert.False(t, absent.HasImportsInDoubt())
 		assert.Empty(t, absent.Imports())
+		assert.Empty(t, absent.External())
 		assert.Equal(t, "no imports", absent.String())
 	})
 

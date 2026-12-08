@@ -142,6 +142,35 @@ func (r *ImportsReport) InDoubt() []ImportRecord {
 	return doubtful
 }
 
+// External returns the imports the output keeps, minus the standard library, ordered by path.
+//
+// It drops [ImportPruned], and [ImportCgo] because "C" is no package. It keeps [ImportBlank] and
+// [ImportDot] imports, and the ones in doubt: the code still needs every one of them to build. See
+// [IsStandardLibrary] for which paths count as standard library.
+func (r *ImportsReport) External() []ImportRecord {
+	if r == nil {
+		return nil
+	}
+
+	var external []ImportRecord
+
+	for _, record := range r.records {
+		switch record.Status {
+		case ImportPruned, ImportCgo:
+			continue
+		case ImportUsed, ImportInDoubt, ImportCollision, ImportBlank, ImportDot:
+		}
+
+		if IsStandardLibrary(record.Path) {
+			continue
+		}
+
+		external = append(external, record)
+	}
+
+	return external
+}
+
 // PathsInDoubt returns the import paths of [ImportsReport.InDoubt], ready for a resolver.
 func (r *ImportsReport) PathsInDoubt() []string {
 	doubtful := r.InDoubt()

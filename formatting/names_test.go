@@ -85,3 +85,29 @@ func TestImportedPackageName(t *testing.T) {
 		})
 	}
 }
+
+func TestIsStandardLibrary(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		importPath string
+		expected   bool
+	}{
+		{name: "should find a top-level package", importPath: "bytes", expected: true},
+		{name: "should find a nested package", importPath: "net/http/httptest", expected: true},
+		{name: "should find a versioned package", importPath: "math/rand/v2", expected: true},
+		{name: "should reject a third-party package", importPath: "golang.org/x/tools/go/ast/astutil"},
+		{name: "should reject a local module with no dot", importPath: "myapp/models"},
+		{name: "should reject the cgo pseudo-package", importPath: "C"},
+		{name: "should reject an empty path", importPath: ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.expected, formatting.IsStandardLibrary(tt.importPath))
+		})
+	}
+}
