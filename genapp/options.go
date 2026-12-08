@@ -109,11 +109,13 @@ func WithFormatOptions(opts ...formatting.Option) Option {
 	}
 }
 
-// WithImportsReporter calls report for every file rendered, with the name of the template that
-// rendered it.
+// WithImportsReporter calls report once for every file the app formats, with the name of the
+// template and the [formatting.ImportsReport] for the file. A file written unformatted gets no call:
+// see [WithSkipFormat] and [WithSkipFormatFunc].
 //
-// [formatting.Format] keeps an import whose package it cannot name, rather than delete one the code
-// may be using, and says so in the report. Use this to see those:
+// [formatting.Format] keeps an import when it cannot tell which package name the import declares,
+// because deleting it could break code that uses that name. The report marks such an import
+// [formatting.ImportInDoubt]. Use the reporter to collect them:
 //
 //	genapp.WithImportsReporter(func(template string, report *formatting.ImportsReport) {
 //		if report.HasImportsInDoubt() {
@@ -121,8 +123,9 @@ func WithFormatOptions(opts ...formatting.Option) Option {
 //		}
 //	})
 //
-// Resolve the paths it lists once, then pass the names through
-// [formatting.WithResolvedImports] with [WithFormatOptions].
+// Pass the collected paths to [github.com/go-openapi/codegen/formatting/resolve.Names], then give
+// the names back with [WithFormatOptions] and [formatting.WithResolvedImports]. The next run prunes
+// those imports exactly. [ExampleWithImportsReporter] runs the whole loop.
 func WithImportsReporter(report func(template string, report *formatting.ImportsReport)) Option {
 	return func(o options) options {
 		o.importsReporter = report

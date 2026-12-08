@@ -62,6 +62,111 @@ func TestOptions(t *testing.T) {
 		assert.ErrorIs(t, err, formatting.ErrNoGoFumpt)
 	})
 
+	t.Run("with imports reporter", func(t *testing.T) {
+		t.Parallel()
+
+		// recorder returns an app that writes under a temporary directory, and the template names
+		// and reports it received.
+		recorder := func(t *testing.T, opts ...genapp.Option) (*genapp.GoGenApp, *[]string, *[]*formatting.ImportsReport) {
+			t.Helper()
+
+			var (
+				names   []string
+				reports []*formatting.ImportsReport
+			)
+
+			app := newApp(t, append([]genapp.Option{
+				genapp.WithOutputPath(t.TempDir()),
+				genapp.WithImportsReporter(func(template string, report *formatting.ImportsReport) {
+					names = append(names, template)
+					reports = append(reports, report)
+				}),
+			}, opts...)...)
+
+			return app, &names, &reports
+		}
+
+		t.Run("should report every formatted file with its template", func(t *testing.T) {
+			t.Parallel()
+
+			app, names, reports := recorder(t)
+
+			var out bytes.Buffer
+			require.NoError(t, app.Render(&out, "model", pet))
+			require.NoError(t, app.RenderFile("models/pet.go", "modelsNested", pet))
+
+			assert.Equal(t, []string{"model", "modelsNested"}, *names)
+			require.Len(t, *reports, 2)
+
+			pruned := (*reports)[0].Pruned()
+			require.Len(t, pruned, 1)
+			assert.Equal(t, "strings", pruned[0].Path, "the report holds what the formatter pruned")
+			assert.Empty(t, (*reports)[1].Imports(), "a file with no imports still gets a report")
+		})
+
+		t.Run("should list an import in doubt, and none once it is resolved", func(t *testing.T) {
+			t.Parallel()
+
+			const astutil = "golang.org/x/tools/go/ast/astutil"
+
+			templates, err := repo.New(repo.FromTemplate("doubt", []byte(
+				"package {{ .Package }}\n\nimport \""+astutil+"\"\n",
+			)))
+			require.NoError(t, err)
+
+			var reports []*formatting.ImportsReport
+			reporter := genapp.WithImportsReporter(func(_ string, report *formatting.ImportsReport) {
+				reports = append(reports, report)
+			})
+
+			unresolved, err := genapp.New(genapp.WithTemplates(templates), reporter)
+			require.NoError(t, err)
+			resolved, err := genapp.New(genapp.WithTemplates(templates), reporter,
+				genapp.WithFormatOptions(formatting.WithResolvedImports(map[string]string{astutil: "astutil"})),
+			)
+			require.NoError(t, err)
+
+			var out bytes.Buffer
+			require.NoError(t, unresolved.Render(&out, "doubt", pet))
+			assert.Contains(t, out.String(), astutil, "an import in doubt stays")
+
+			out.Reset()
+			require.NoError(t, resolved.Render(&out, "doubt", pet))
+			assert.NotContains(t, out.String(), astutil, "a resolved import is pruned")
+
+			require.Len(t, reports, 2)
+			assert.Equal(t, []string{astutil}, reports[0].PathsInDoubt())
+			assert.False(t, reports[1].HasImportsInDoubt())
+		})
+
+		t.Run("should not report a file written unformatted", func(t *testing.T) {
+			t.Parallel()
+
+			app, names, _ := recorder(t)
+			require.NoError(t, app.RenderFile("README.md", "readme", pet))
+
+			skipped, skippedNames, _ := recorder(t, genapp.WithSkipFormat(true))
+			var out bytes.Buffer
+			require.NoError(t, skipped.Render(&out, "model", pet))
+			require.NoError(t, skipped.RenderFile("models/pet.go", "model", pet))
+
+			assert.Empty(t, *names, "a target that is not Go is not formatted")
+			assert.Empty(t, *skippedNames, "WithSkipFormat formats nothing")
+		})
+
+		t.Run("should not report a file that fails to format", func(t *testing.T) {
+			t.Parallel()
+
+			app, names, _ := recorder(t)
+
+			var out bytes.Buffer
+			require.Error(t, app.Render(&out, "broken", pet))
+			require.Error(t, app.RenderFile("broken.go", "broken", pet))
+
+			assert.Empty(t, *names)
+		})
+	})
+
 }
 
 func TestExecuteError(t *testing.T) {
