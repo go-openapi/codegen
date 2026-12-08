@@ -34,7 +34,7 @@ func TestInitModule(t *testing.T) {
 		assert.Equal(t, "module example.com/petstore/gen\n\ngo 1.25.0\n", readMod(t, dir))
 	})
 
-	t.Run("should default the go directive to the toolchain that built this", func(t *testing.T) {
+	t.Run("should default the go directive to the minor release that built this", func(t *testing.T) {
 		t.Parallel()
 
 		dir := t.TempDir()
@@ -45,6 +45,7 @@ func TestInitModule(t *testing.T) {
 		parsed := parseMod(t, dir)
 		require.NotNil(t, parsed.Go)
 		assert.Contains(t, runtime.Version(), parsed.Go.Version)
+		assert.Regexp(t, `^\d+\.\d+$`, parsed.Go.Version, "no patch")
 	})
 
 	t.Run("should declare the requirements it was given", func(t *testing.T) {

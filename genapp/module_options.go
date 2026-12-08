@@ -48,7 +48,13 @@ func WithModulePath(pth string) ModOption {
 
 // WithGoVersion sets the go directive, as in "1.25.0".
 //
-// It defaults to the version of Go this program was built with, which is what "go mod init" writes.
+// It defaults to the minor release of the Go toolchain that built this program: "1.27" for a
+// program built with go1.27.4, where "go mod init" would write "1.27.4". Any 1.27 patch release then
+// builds the module. A development build of Go defaults to "1.26".
+//
+// The default follows the toolchain that built the generator, not the Go installed where the
+// generated code builds. Set the version explicitly to the oldest Go release the generated code
+// supports.
 func WithGoVersion(version string) ModOption {
 	return func(o modOptions) modOptions {
 		o.goVersion = version
@@ -106,21 +112,24 @@ func WithReplaceExisting(replace bool) ModOption {
 // toolchainDefault pins a module to the installed toolchain, whatever it is.
 const toolchainDefault = "default"
 
-// buildVersion is the language version of the toolchain that built this program.
-//
-// [runtime.Version] reports things like "go1.25.0", and a development build reports something the go
-// directive would reject, so what it returns is matched rather than trusted.
-var buildVersion = regexp.MustCompile(`^go(\d+\.\d+(\.\d+)?)`)
+// buildVersion matches the minor release in a [runtime.Version] string: "1.27" in "go1.27.4" or in
+// "go1.27rc1". A development build reports something like "devel go1.28-abc123", which it does not
+// match.
+var buildVersion = regexp.MustCompile(`^go(\d+\.\d+)`)
+
+// fallbackGoVersion is the go directive written when the building toolchain reports no release.
+const fallbackGoVersion = "1.26"
 
 // defaultGoVersion returns the go directive to write when a caller names none.
-func defaultGoVersion() string {
-	const fallback = "1.24"
+func defaultGoVersion() string { return goVersionOf(runtime.Version()) }
 
-	if matched := buildVersion.FindStringSubmatch(runtime.Version()); matched != nil {
+// goVersionOf returns the minor release in a [runtime.Version] string, or [fallbackGoVersion].
+func goVersionOf(toolchain string) string {
+	if matched := buildVersion.FindStringSubmatch(toolchain); matched != nil {
 		return matched[1]
 	}
 
-	return fallback
+	return fallbackGoVersion
 }
 
 func applyModWithDefaults(opts []ModOption) (modOptions, error) {
