@@ -107,6 +107,10 @@
 //
 //	err := app.TidyModule(ctx, genapp.WithTidyGoVersion("1.25.0"))
 //
+// The package function [TidyModule] does the same in any directory:
+//
+//	err := genapp.TidyModule(ctx, "./gen")
+//
 // Everything else runs the go command never and reads the environment never, so a generated tree
 // can be laid down and formatted on a machine with no Go installed. Resolving the versions a module
 // ends up with is the exception, because it means walking the module graph and the checksum

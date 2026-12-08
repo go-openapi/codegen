@@ -18,45 +18,54 @@ import (
 // maxTidyOutput bounds how much of a failing command's output goes into the error.
 const maxTidyOutput = 4096
 
-// TidyModule runs "go mod tidy" in the output path.
+// TidyModule runs "go mod tidy" in dir.
 //
-// This is the one thing in this package that needs a Go toolchain. Tidying resolves every import
-// the generated code makes against the module graph and the checksum database, downloading what it
-// must, and reproducing that here would mean reproducing the go command. So it is shelled out, and
-// a generator that never calls it never needs go on the machine.
+// TidyModule is the one function in this package that needs a Go toolchain. Tidying resolves every
+// import of the generated code against the module graph and the checksum database, and downloads
+// what it must. Only the go command does that, so TidyModule runs it. A generator that never calls
+// TidyModule never needs go on the machine.
 //
-// The context bounds the run: cancelling it kills the command, and
-// [WithTidyWaitDelay] bounds how long the command may hold the output pipes open after that.
+// dir must hold a go.mod: see [InitModule]. TidyModule needs no [GoGenApp].
 //
-// A go.work in a parent directory that does not list the generated module makes the go command
-// refuse to work in it, so the command runs with GOWORK off unless [WithWorkspace] says otherwise.
-// [WithTidyEnv] sets anything else the command needs, such as GOPROXY or GOPRIVATE.
+// The context bounds the run: cancelling it kills the command, and [WithTidyWaitDelay] bounds how
+// long the command may hold the output pipes open after that.
 //
-// What the command wrote is reported when it fails; pass [WithTidyOutput] to watch it as it runs.
-func (g *GoGenApp) TidyModule(ctx context.Context, opts ...TidyOption) error {
+// The go command refuses to work in a module that a go.work in a parent directory does not list, so
+// the command runs with GOWORK=off unless [WithWorkspace] is set. Use [WithTidyEnv] for anything
+// else the command needs, such as GOPROXY or GOPRIVATE.
+//
+// When the command fails, the error holds its output, capped at 4096 bytes. Pass [WithTidyOutput]
+// to watch the output as it runs.
+func TidyModule(ctx context.Context, dir string, opts ...TidyOption) error {
 	o, err := applyTidyWithDefaults(opts)
 	if err != nil {
 		return err
 	}
 
-	if err := g.checkModulePresent(); err != nil {
+	if err := checkModulePresent(dir); err != nil {
 		return err
 	}
 
 	var captured bytes.Buffer
 
-	cmd := g.tidyCommand(ctx, o, &captured)
+	cmd := tidyCommand(ctx, dir, o, &captured)
 
 	if err := cmd.Run(); err != nil {
-		return g.tidyError(o, err, captured.Bytes())
+		return tidyError(dir, o, err, captured.Bytes())
 	}
 
 	return nil
 }
 
-// checkModulePresent reports a missing go.mod, which tidy needs and does not create.
-func (g *GoGenApp) checkModulePresent() error {
-	path := filepath.Join(g.outputPath, goModFile)
+// TidyModule runs "go mod tidy" in the output path, as the package function [TidyModule] does in
+// a directory.
+func (g *GoGenApp) TidyModule(ctx context.Context, opts ...TidyOption) error {
+	return TidyModule(ctx, g.outputPath, opts...)
+}
+
+// checkModulePresent returns an error if dir holds no go.mod, which tidy needs and does not create.
+func checkModulePresent(dir string) error {
+	path := filepath.Join(dir, goModFile)
 
 	if _, err := os.Stat(path); err != nil {
 		return fmt.Errorf("no %q to tidy, see InitModule: %w: %w", path, err, ErrGenApp)
@@ -66,7 +75,7 @@ func (g *GoGenApp) checkModulePresent() error {
 }
 
 // tidyCommand assembles the command to run.
-func (g *GoGenApp) tidyCommand(ctx context.Context, o tidyOptions, captured *bytes.Buffer) *exec.Cmd {
+func tidyCommand(ctx context.Context, dir string, o tidyOptions, captured *bytes.Buffer) *exec.Cmd {
 	args := []string{"mod", "tidy"}
 
 	if o.goVersion != "" {
@@ -78,7 +87,7 @@ func (g *GoGenApp) tidyCommand(ctx context.Context, o tidyOptions, captured *byt
 	}
 
 	cmd := exec.CommandContext(ctx, o.goCommand, args...) //nolint:gosec // the caller names the toolchain
-	cmd.Dir = g.outputPath
+	cmd.Dir = dir
 	cmd.WaitDelay = o.waitDelay
 
 	cmd.Env = os.Environ()
@@ -100,12 +109,12 @@ func (g *GoGenApp) tidyCommand(ctx context.Context, o tidyOptions, captured *byt
 }
 
 // tidyError explains a command that did not run, or ran and failed.
-func (g *GoGenApp) tidyError(o tidyOptions, cause error, output []byte) error {
+func tidyError(dir string, o tidyOptions, cause error, output []byte) error {
 	var missing *exec.Error
 	if errors.As(cause, &missing) {
 		return fmt.Errorf(
 			"%q is needed to tidy %q and was not found, a Go toolchain is required for this step alone: %w: %w",
-			o.goCommand, g.outputPath, cause, ErrGenApp,
+			o.goCommand, dir, cause, ErrGenApp,
 		)
 	}
 
@@ -115,8 +124,8 @@ func (g *GoGenApp) tidyError(o tidyOptions, cause error, output []byte) error {
 	}
 
 	if said == "" {
-		return fmt.Errorf("go mod tidy failed in %q: %w: %w", g.outputPath, cause, ErrGenApp)
+		return fmt.Errorf("go mod tidy failed in %q: %w: %w", dir, cause, ErrGenApp)
 	}
 
-	return fmt.Errorf("go mod tidy failed in %q: %w: %s: %w", g.outputPath, cause, said, ErrGenApp)
+	return fmt.Errorf("go mod tidy failed in %q: %w: %s: %w", dir, cause, said, ErrGenApp)
 }
