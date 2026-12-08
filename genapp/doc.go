@@ -114,4 +114,7 @@
 // concurrently. Each render borrows its buffer from
 // [github.com/go-openapi/swag/pools/shared] and gives it back before returning, so a generator
 // writing a few hundred files recycles a handful of buffers rather than allocating one per file.
+//
+// The reporters set by [WithImportsReporter] run on the goroutine that formatted the file, so a
+// reporter that keeps state must lock it. [ImportSet] does.
 package genapp
