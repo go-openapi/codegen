@@ -99,9 +99,17 @@
 //		genapp.WithRequire("github.com/go-openapi/strfmt", "v0.24.0", false),
 //	)
 //
+// The package function [InitModule] does the same in any directory, with no [GoGenApp]:
+//
+//	err := genapp.InitModule("./gen", genapp.WithModulePath("example.com/petstore/gen"))
+//
 // [GoGenApp.TidyModule] runs "go mod tidy", and is the one thing here that needs a Go toolchain:
 //
 //	err := app.TidyModule(ctx, genapp.WithTidyGoVersion("1.25.0"))
+//
+// The package function [TidyModule] does the same in any directory:
+//
+//	err := genapp.TidyModule(ctx, "./gen")
 //
 // Everything else runs the go command never and reads the environment never, so a generated tree
 // can be laid down and formatted on a machine with no Go installed. Resolving the versions a module
@@ -114,4 +122,7 @@
 // concurrently. Each render borrows its buffer from
 // [github.com/go-openapi/swag/pools/shared] and gives it back before returning, so a generator
 // writing a few hundred files recycles a handful of buffers rather than allocating one per file.
+//
+// The reporters set by [WithImportsReporter] run on the goroutine that formatted the file, so a
+// reporter that keeps state must lock it. [ImportSet] does.
 package genapp

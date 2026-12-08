@@ -12,7 +12,7 @@ import (
 )
 
 type (
-	// TidyOption configures [GoGenApp.TidyModule].
+	// TidyOption configures [TidyModule] and [GoGenApp.TidyModule].
 	TidyOption func(tidyOptions) tidyOptions
 
 	tidyOptions struct {
@@ -87,8 +87,8 @@ func WithTidyEnv(vars ...string) TidyOption {
 // WithWorkspace lets the go workspace apply to the command.
 //
 // A generated module is usually a module of its own, and a go.work in a parent directory that does
-// not list it makes the go command refuse to work in it, so [GoGenApp.TidyModule] runs with GOWORK
-// off. Turn this on for a module the surrounding workspace is meant to cover.
+// not list it makes the go command refuse to work in it, so [TidyModule] runs with GOWORK off.
+// Turn this on for a module the surrounding workspace is meant to cover.
 func WithWorkspace(enabled bool) TidyOption {
 	return func(o tidyOptions) tidyOptions {
 		o.workspace = enabled

@@ -34,7 +34,7 @@ func TestInitModule(t *testing.T) {
 		assert.Equal(t, "module example.com/petstore/gen\n\ngo 1.25.0\n", readMod(t, dir))
 	})
 
-	t.Run("should default the go directive to the toolchain that built this", func(t *testing.T) {
+	t.Run("should default the go directive to the minor release that built this", func(t *testing.T) {
 		t.Parallel()
 
 		dir := t.TempDir()
@@ -45,6 +45,7 @@ func TestInitModule(t *testing.T) {
 		parsed := parseMod(t, dir)
 		require.NotNil(t, parsed.Go)
 		assert.Contains(t, runtime.Version(), parsed.Go.Version)
+		assert.Regexp(t, `^\d+\.\d+$`, parsed.Go.Version, "no patch")
 	})
 
 	t.Run("should declare the requirements it was given", func(t *testing.T) {
@@ -257,4 +258,86 @@ func parseMod(t *testing.T, dir string) *modfile.File {
 	require.NoError(t, err)
 
 	return parsed
+}
+
+func TestInitModuleWithoutApp(t *testing.T) {
+	t.Parallel()
+
+	t.Run("should write the go.mod the method writes", func(t *testing.T) {
+		t.Parallel()
+
+		opts := []genapp.ModOption{
+			genapp.WithModulePath("example.com/petstore/gen"),
+			genapp.WithGoVersion("1.25.0"),
+			genapp.WithRequire("github.com/go-openapi/strfmt", "v0.24.0", false),
+		}
+
+		standalone := t.TempDir()
+		require.NoError(t, genapp.InitModule(standalone, opts...))
+
+		viaApp := t.TempDir()
+		require.NoError(t, newApp(t, genapp.WithOutputPath(viaApp)).InitModule(opts...))
+
+		assert.Equal(t, readMod(t, viaApp), readMod(t, standalone))
+	})
+
+	t.Run("should create a directory that is missing", func(t *testing.T) {
+		t.Parallel()
+
+		dir := filepath.Join(t.TempDir(), "gen", "petstore")
+		require.NoError(t, genapp.InitModule(dir, genapp.WithModulePath("example.com/petstore")))
+
+		assert.Equal(t, "example.com/petstore", parseMod(t, dir).Module.Mod.Path)
+	})
+
+	t.Run("should leave an existing go.mod alone unless told to replace it", func(t *testing.T) {
+		t.Parallel()
+
+		dir := t.TempDir()
+		require.NoError(t, genapp.InitModule(dir, genapp.WithModulePath("example.com/first")))
+
+		err := genapp.InitModule(dir, genapp.WithModulePath("example.com/second"))
+		require.ErrorIs(t, err, fs.ErrExist)
+		assert.Equal(t, "example.com/first", parseMod(t, dir).Module.Mod.Path)
+
+		require.NoError(t, genapp.InitModule(dir,
+			genapp.WithModulePath("example.com/second"),
+			genapp.WithReplaceExisting(true),
+		))
+		assert.Equal(t, "example.com/second", parseMod(t, dir).Module.Mod.Path)
+	})
+
+	t.Run("should not write through a symbolic link at go.mod", func(t *testing.T) {
+		t.Parallel()
+
+		dir, secret := outside(t)
+		skipWithoutSymlinks(t, dir)
+
+		out := filepath.Join(dir, "out")
+		require.NoError(t, os.MkdirAll(out, 0o750))
+		require.NoError(t, os.Symlink(secret, filepath.Join(out, "go.mod")))
+
+		require.NoError(t, genapp.InitModule(out,
+			genapp.WithModulePath("example.com/gen"),
+			genapp.WithReplaceExisting(true),
+		))
+
+		kept, err := os.ReadFile(secret)
+		require.NoError(t, err)
+		assert.Equal(t, "SECRET", string(kept), "the link is replaced, not followed")
+		assert.Equal(t, "example.com/gen", parseMod(t, out).Module.Mod.Path)
+	})
+
+	t.Run("should write nothing when the options are wrong", func(t *testing.T) {
+		t.Parallel()
+
+		dir := t.TempDir()
+		err := genapp.InitModule(dir)
+
+		require.ErrorIs(t, err, genapp.ErrGenApp)
+		assert.Contains(t, err.Error(), "WithModulePath")
+
+		_, statErr := os.Stat(filepath.Join(dir, "go.mod"))
+		assert.ErrorIs(t, statErr, os.ErrNotExist)
+	})
 }

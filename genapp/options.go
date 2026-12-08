@@ -16,13 +16,13 @@ type (
 	Option func(options) options
 
 	options struct {
-		templates       *repo.Repository
-		outputPath      string
-		root            string
-		formatOptions   []formatting.Option
-		importsReporter func(string, *formatting.ImportsReport)
-		skipFormat      bool
-		skipFormatFunc  func(target string) bool
+		templates        *repo.Repository
+		outputPath       string
+		root             string
+		formatOptions    []formatting.Option
+		importsReporters []ImportsReporter
+		skipFormat       bool
+		skipFormatFunc   func(target string) bool
 	}
 )
 
@@ -109,11 +109,21 @@ func WithFormatOptions(opts ...formatting.Option) Option {
 	}
 }
 
-// WithImportsReporter calls report for every file rendered, with the name of the template that
-// rendered it.
+// ImportsReporter receives the [formatting.ImportsReport] of one formatted file, with the name of
+// the template that rendered it. See [WithImportsReporter].
+type ImportsReporter func(template string, report *formatting.ImportsReport)
+
+// WithImportsReporter calls each reporter, in order, once for every file the app formats. A file
+// written unformatted gets no call: see [WithSkipFormat] and [WithSkipFormatFunc].
 //
-// [formatting.Format] keeps an import whose package it cannot name, rather than delete one the code
-// may be using, and says so in the report. Use this to see those:
+// Repeating the option adds reporters to the ones already set. Nil reporters are skipped.
+//
+// Use [ImportSet.Reporter] to gather the imports of a whole run, as a generator does to print the
+// packages the generated code needs.
+//
+// [formatting.Format] keeps an import when it cannot tell which package name the import declares,
+// because deleting it could break code that uses that name. The report marks such an import
+// [formatting.ImportInDoubt]. Use a reporter to collect them:
 //
 //	genapp.WithImportsReporter(func(template string, report *formatting.ImportsReport) {
 //		if report.HasImportsInDoubt() {
@@ -121,11 +131,19 @@ func WithFormatOptions(opts ...formatting.Option) Option {
 //		}
 //	})
 //
-// Resolve the paths it lists once, then pass the names through
-// [formatting.WithResolvedImports] with [WithFormatOptions].
-func WithImportsReporter(report func(template string, report *formatting.ImportsReport)) Option {
+// Pass the collected paths to [github.com/go-openapi/codegen/formatting/resolve.Names], then give
+// the names back with [WithFormatOptions] and [formatting.WithResolvedImports]. The next run prunes
+// those imports exactly. [ExampleWithImportsReporter] runs the whole loop.
+//
+// A [GoGenApp] may format files from several goroutines at once, and calls the reporters from each
+// of them. A reporter that keeps state must lock it, as [ImportSet] does.
+func WithImportsReporter(reporters ...ImportsReporter) Option {
 	return func(o options) options {
-		o.importsReporter = report
+		for _, report := range reporters {
+			if report != nil {
+				o.importsReporters = append(o.importsReporters, report)
+			}
+		}
 
 		return o
 	}

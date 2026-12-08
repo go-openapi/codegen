@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -149,5 +150,56 @@ func TestTidyModule(t *testing.T) {
 		require.Error(t, err)
 		assert.ErrorIs(t, err, genapp.ErrGenApp)
 		assert.Contains(t, err.Error(), "example.invalid/nope/v9", "the command's own words reach the caller")
+	})
+}
+
+func TestTidyModuleWithoutApp(t *testing.T) {
+	t.Parallel()
+
+	t.Run("should tidy a module that InitModule wrote", func(t *testing.T) {
+		t.Parallel()
+
+		if _, err := exec.LookPath("go"); err != nil {
+			t.Skip("go mod tidy needs a toolchain on PATH")
+		}
+
+		dir := t.TempDir()
+		require.NoError(t, genapp.InitModule(dir,
+			genapp.WithModulePath("example.com/tidyme"),
+			genapp.WithRequire("github.com/go-openapi/strfmt", "v0.24.0", false),
+		))
+
+		const source = "package tidyme\n\nimport \"strings\"\n\nfunc F() string { return strings.TrimSpace(\" x \") }\n"
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "tidyme.go"), []byte(source), 0o600))
+
+		require.NoError(t, genapp.TidyModule(t.Context(), dir, genapp.WithTidyGoVersion("1.24.0")))
+
+		parsed := parseMod(t, dir)
+		assert.Empty(t, parsed.Require, "tidy drops the requirement nothing imports")
+		assert.Equal(t, "1.24.0", parsed.Go.Version)
+	})
+
+	t.Run("should name the directory that holds no go.mod", func(t *testing.T) {
+		t.Parallel()
+
+		dir := t.TempDir()
+		err := genapp.TidyModule(t.Context(), dir)
+
+		require.ErrorIs(t, err, genapp.ErrGenApp)
+		require.ErrorIs(t, err, os.ErrNotExist)
+		assert.Contains(t, err.Error(), strconv.Quote(filepath.Join(dir, "go.mod")), "the path is quoted with %q")
+		assert.Contains(t, err.Error(), "InitModule")
+	})
+
+	t.Run("should name the directory when the command is not there", func(t *testing.T) {
+		t.Parallel()
+
+		dir := t.TempDir()
+		require.NoError(t, genapp.InitModule(dir, genapp.WithModulePath("example.com/tidyme")))
+
+		err := genapp.TidyModule(t.Context(), dir, genapp.WithGoCommand("no-such-go-command"))
+
+		require.ErrorIs(t, err, exec.ErrNotFound)
+		assert.Contains(t, err.Error(), strconv.Quote(dir), "the path is quoted with %q")
 	})
 }

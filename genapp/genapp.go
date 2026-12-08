@@ -202,19 +202,19 @@ func dumpUnformatted(d destination, file *os.File, temporary string, rendered *b
 	return fmt.Errorf("the unformatted output is kept at %q: %w", dumped.displayed, cause)
 }
 
-// format writes the formatted render, and hands the imports report to the caller's sink.
-//
-// An import the formatter could not name is kept rather than pruned, so a report holding doubts is
-// worth seeing: it lists the paths to feed [github.com/go-openapi/codegen/formatting/resolve]. See
+// format writes the formatted render, then passes the imports report to every reporter set by
 // [WithImportsReporter].
+//
+// The formatter keeps every import it cannot name. The report lists their paths, ready for
+// [github.com/go-openapi/codegen/formatting/resolve].
 func (g *GoGenApp) format(w io.Writer, name string, rendered *bytes.Buffer) error {
 	report, err := formatting.Format(w, rendered, g.formatOptions...)
 	if err != nil {
 		return fmt.Errorf("template %q rendered Go that does not format: %w: %w", name, err, ErrGenApp)
 	}
 
-	if g.importsReporter != nil {
-		g.importsReporter(name, report)
+	for _, reportImports := range g.importsReporters {
+		reportImports(name, report)
 	}
 
 	return nil

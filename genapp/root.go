@@ -58,12 +58,17 @@ func (d destination) dir() string { return filepath.Dir(d.rel) }
 // root would add a lifetime to the type, and a Close method with it. The cost is one openat per
 // file.
 func (g *GoGenApp) openRoot() (*os.Root, string, error) {
-	output := g.outputPath
+	return openRoot(g.root, g.outputPath)
+}
+
+// openRoot opens rootDir and returns the way down from it to output. An empty rootDir confines the
+// writes to output itself, which openRoot creates. See [GoGenApp.openRoot].
+func openRoot(rootDir, output string) (*os.Root, string, error) {
 	if output == "" {
 		output = "."
 	}
 
-	if g.root == "" {
+	if rootDir == "" {
 		if err := os.MkdirAll(output, dirPerm); err != nil {
 			return nil, "", fmt.Errorf("cannot create the output path %q: %w: %w", output, err, ErrGenApp)
 		}
@@ -76,14 +81,14 @@ func (g *GoGenApp) openRoot() (*os.Root, string, error) {
 		return root, ".", nil
 	}
 
-	down, err := within(g.root, output)
+	down, err := within(rootDir, output)
 	if err != nil {
 		return nil, "", err
 	}
 
-	root, err := os.OpenRoot(g.root)
+	root, err := os.OpenRoot(rootDir)
 	if err != nil {
-		return nil, "", fmt.Errorf("cannot open the root %q, see WithRoot: %w: %w", g.root, err, ErrGenApp)
+		return nil, "", fmt.Errorf("cannot open the root %q, see WithRoot: %w: %w", rootDir, err, ErrGenApp)
 	}
 
 	return root, down, nil
