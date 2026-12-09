@@ -39,6 +39,7 @@ func FuzzGoIdent(f *testing.F) {
 	}{
 		{"folding", mangling.MakeGoMangler(), true},
 		{"raw", mangling.MakeGoMangler(mangling.WithManglerOptions(mangling.WithASCIIFolding(false))), false},
+		{"keep-caps", mangling.MakeGoMangler(mangling.WithManglerOptions(mangling.WithKeepCapsRuns(true))), true},
 	}
 
 	f.Fuzz(func(t *testing.T, in string) {
@@ -85,7 +86,7 @@ var identSeeds = []string{
 	"٧", "٧ place", "café٧", "०१२", "๗ items", "７", // non-ASCII Nd decimal digits (Arabic/Devanagari/Thai/fullwidth)
 	"😀 grin", "👍 emoji", "❤ heart",
 	"áb", "́leading mark", // combining marks
-	"  leading  spaces  ", "trailing---", "MixedCASE123!@#",
+	"  leading  spaces  ", "trailing---", "MixedCASE123!@#", "api ACMEChallengeType", "ACMEv2Type",
 	// value-like inputs — representative of ConstName (enum members): numbers, signs, fractions, units, media types,
 	// symbols, statuses.
 	"active", "in progress", "read-only", "200", "-5", "0.25", "3.14", "1e9", "status 404",
