@@ -536,3 +536,88 @@ func TestGoManglerFileStem(t *testing.T) {
 		assert.EqualT(t, "v1.EnvVarSource", g.File("v1.EnvVarSource"))
 	})
 }
+
+func TestKeepCapsRuns(t *testing.T) {
+	t.Parallel()
+
+	g := MakeGoMangler(WithManglerOptions(WithInnerSymbolsAsSeparators(true), WithKeepCapsRuns(true)))
+
+	t.Run("should keep a word in upper case in an exported identifier", func(t *testing.T) {
+		t.Parallel()
+
+		// The same names as github.com/go-openapi/swag/mangling's ToGoName.
+		for in, out := range map[string]string{
+			"api ACMEChallengeType": "APIACMEChallengeType",
+			"ACMEChallengeType":     "ACMEChallengeType",
+			"getACME":               "GetACME",
+			"ACME":                  "ACME",
+			"GONE":                  "GONE",
+			"CCP":                   "CCP",
+			"IDS":                   "IDS",
+			"acme ACME":             "AcmeACME",
+			"ACMEHTTPClient":        "ACMEHTTPClient",
+			"HTTPACMEClient":        "HTTPACMEClient",
+			"ACMEv2Type":            "ACMEv2Type",
+		} {
+			assert.EqualTf(t, out, g.IdentExported(in), "IdentExported(%q)", in)
+		}
+	})
+
+	t.Run("should still split a word made of initialisms", func(t *testing.T) {
+		t.Parallel()
+
+		for in, out := range map[string]string{ //nolint:gosec // identifiers, not credentials
+			"XMLHTTPRequest": "XMLHTTPRequest",
+			"getHTTPAPIKey":  "GetHTTPAPIKey",
+			"HTTPS":          "HTTPS",
+			"APIIDs":         "APIIDs",
+		} {
+			assert.EqualTf(t, out, g.IdentExported(in), "IdentExported(%q)", in)
+		}
+		assert.EqualT(t, "httpAPI", g.IdentUnexported("HTTPAPI"))
+	})
+
+	t.Run("should lower-case a leading word in camelCase", func(t *testing.T) {
+		t.Parallel()
+
+		assert.EqualT(t, "acmeChallenge", g.IdentUnexported("ACMEChallenge"))
+		assert.EqualT(t, "getACME", g.IdentUnexported("GetACME"))
+		assert.EqualT(t, "getACMEStatus", g.IdentUnexported("get ACME status"))
+		assert.EqualT(t, "acmeChallenge", g.JSONName("ACMEChallenge"))
+		assert.EqualT(t, "getACME", g.JSONName("GetACME"))
+		assert.EqualT(t, "getHttp", g.JSONName("GetHTTP")) // a known initialism is still cased as a word
+	})
+
+	t.Run("should apply to the base mangler", func(t *testing.T) {
+		t.Parallel()
+
+		m := MakeMangler(WithKeepCapsRuns(true))
+		assert.EqualT(t, "GetACMEStatus", m.Pascalize("get ACME status"))
+		assert.EqualT(t, "getACMEStatus", m.Camelize("get ACME status"))
+	})
+
+	t.Run("should not change lower-cased targets", func(t *testing.T) {
+		t.Parallel()
+
+		assert.EqualT(t, "get_acme_status", g.Snakize("get ACME status"))
+		assert.EqualT(t, "get-acme-status", g.Kebabize("get ACME status"))
+		assert.EqualT(t, "acme_challenge", g.FileStem("ACMEChallenge"))
+		assert.EqualT(t, "get acme status", g.Humanize("get ACME status"))
+	})
+
+	t.Run("should give the same exported identifier from its own output", func(t *testing.T) {
+		t.Parallel()
+
+		for _, in := range []string{"api ACMEChallengeType", "getACME", "ACMEHTTPClient", "a ACME b", "ACMEv2Type", "GONE"} {
+			once := g.IdentExported(in)
+			assert.EqualTf(t, once, g.IdentExported(once), "IdentExported(IdentExported(%q))", in)
+		}
+	})
+
+	t.Run("should be off by default", func(t *testing.T) {
+		t.Parallel()
+
+		assert.EqualT(t, "APIAcmeChallengeType", MakeGoMangler().IdentExported("api ACMEChallengeType"))
+		assert.EqualT(t, "Gone", MakeGoMangler().IdentExported("GONE"))
+	})
+}

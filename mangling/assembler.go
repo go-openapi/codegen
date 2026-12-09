@@ -95,7 +95,11 @@ func (m Mangler) assemble(t *tokens.Tokens, target TargetTransform) string {
 				continue // renders to nothing (marks are stripped) — don't emit a separator or consume the first-word slot
 			}
 			writeSep(false)
-			writeCased(&b, runes, override, nextCasing())
+			c := nextCasing()
+			if c == casingTitle && m.keepCapsRuns && isUpperWord(runes, override) {
+				c = casingAsIs // "ACME" stays "ACME", not "Acme"
+			}
+			writeCased(&b, runes, override, c)
 			content = true
 		case tokens.KindInitialism:
 			writeSep(false)
@@ -155,6 +159,23 @@ func (m Mangler) assemble(t *tokens.Tokens, target TargetTransform) string {
 	}
 
 	return b.String()
+}
+
+// isUpperWord reports whether a word token's content (its rune span, or its override string) is all in upper case.
+//
+// A single letter counts: title-casing leaves it unchanged anyway.
+func isUpperWord(runes []rune, override string) bool {
+	if override != "" {
+		for _, r := range override {
+			if !unicode.IsUpper(r) {
+				return false
+			}
+		}
+
+		return true
+	}
+
+	return isUpperRun(runes)
 }
 
 // hasLetter reports whether a token's content (its rune span, or its override string) holds a letter.

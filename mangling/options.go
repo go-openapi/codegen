@@ -36,6 +36,8 @@ type (
 		symbolWords map[rune]string
 
 		innerSymbolsAsSeparators bool // a symbol or operator with letters or digits on both sides separates words
+
+		keepCapsRuns bool // a word in upper case keeps its case where it would be title-cased
 	}
 
 	goOptions struct {
@@ -226,6 +228,31 @@ func WithSymbolWords(words map[rune]string) Option {
 func WithInnerSymbolsAsSeparators(enabled bool) Option {
 	return func(o options) options {
 		o.innerSymbolsAsSeparators = enabled
+
+		return o
+	}
+}
+
+// WithKeepCapsRuns keeps a word written in upper case as it is, where the target would title-case it: in
+// [Mangler.Pascalize], [Mangler.Camelize], [GoMangler.IdentExported], [GoMangler.IdentUnexported] and
+// [GoMangler.JSONName]. A word that the target lower-cases is still lower-cased: the first word of a camelCase name, and
+// every word of a snake_case or human-readable name.
+//
+//	"api ACMEChallengeType" -> "APIACMEChallengeType" (instead of "APIAcmeChallengeType")
+//	"getACME"               -> "GetACME"              (instead of "GetAcme")
+//	"ACMEHTTPClient"        -> "ACMEHTTPClient"       (instead of "AcmehttpClient")
+//	"ACMEChallenge"         -> "acmeChallenge"        (unchanged, with [GoMangler.IdentUnexported])
+//
+// This is how github.com/go-openapi/swag/mangling cased words. Use it to keep the names it produced.
+//
+// A word made of known initialisms is split and cased as initialisms either way ("IDOK" gives "IDOK"). Without this
+// option, any other word in upper case is title-cased ("GONE" gives "Gone"), so a name built by
+// [GoMangler.IdentExported] does not change when built again from its own output.
+//
+// It is off by default. Applies to the base [Mangler] and, via [WithManglerOptions], to the [GoMangler].
+func WithKeepCapsRuns(enabled bool) Option {
+	return func(o options) options {
+		o.keepCapsRuns = enabled
 
 		return o
 	}

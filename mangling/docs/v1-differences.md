@@ -24,6 +24,7 @@ first-class boundaries, and a distinct path for *names* (segmented) versus *valu
 | Numbers in values | a bare number produced an unusable identifier | verbalized: `ConstName("42")` → `FortyTwo`, leading digits spelled in `Ident*` |
 | Emoji / symbols | dropped or mangled | named: `😀` → `GrinningFace`. With `WithInnerSymbolsAsSeparators`, a symbol between letters or digits separates words instead, as in v1: `get /pets` → `GetPets`; `rate%` stays `RatePercent` |
 | Adjacent initialisms | `ToGoName("XMLHTTPRequest")` kept the caps run as typed | split into known initialisms, so `IdentExported` is stable on its own output: `IDOK` → `ID` + `OK` |
+| Unknown caps runs | `ToGoName("getACME")` → `GetACME`: a word in upper case kept as typed | title-cased: `GetAcme`. `WithKeepCapsRuns(true)` keeps it as v1 did, except that a leading word of a camelCase name is lower-cased whole (`acmeChallenge`, where v1 gave `aCMEChallenge`) |
 | Apostrophes | `field's` → `fields` | same: an apostrophe between two letters is dropped (`'` and `’`) |
 | Concurrency | `AddInitialisms` mutated shared state — not concurrency-safe | immutable value manglers, configured at construction; safe for concurrent use |
 

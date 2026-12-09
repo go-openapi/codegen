@@ -63,6 +63,12 @@ The repairs, in order:
 Initialisms are configurable: `DefaultInitialisms()` is the built-in set; `WithGoInitialisms`
 adds to it, and `UseGoInitialisms` replaces it wholesale.
 
+A word in upper case that is not made of known initialisms is title-cased: `GONE` → `Gone`,
+`getACME` → `GetAcme`. So `IdentExported` gives the same name when run again on its own output.
+Set `WithKeepCapsRuns(true)` (through `WithManglerOptions`) to keep such a word as written:
+`getACME` → `GetACME`, as `swag/mangling` did. The first word of a camelCase name is still
+lower-cased: `ACMEChallenge` → `acmeChallenge`.
+
 ## `ConstName`
 
 `ConstName` produces an exported identifier, but with **every number verbalized** — the natural
