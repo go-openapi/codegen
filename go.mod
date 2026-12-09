@@ -7,7 +7,7 @@ require (
 	github.com/go-openapi/inflect v1.0.1
 	github.com/go-openapi/swag/conv v0.29.3
 	github.com/go-openapi/swag/pools v0.29.3
-	github.com/go-openapi/testify/v2 v2.8.1
+	github.com/go-openapi/testify/v2 v2.8.2
 	golang.org/x/mod v0.43.0
 	golang.org/x/tools v0.53.0
 )
