@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"context"
 	"strings"
-	_ "embed"
+	_ "embed" // challenge formatting with a comment here
 	unused "net/http"
 	buf "bufio"
 	"gopkg.in/yaml.v3"

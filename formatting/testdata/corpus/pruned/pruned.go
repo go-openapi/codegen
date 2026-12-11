@@ -4,7 +4,7 @@ import (
 	buf "bufio"
 	"bytes"
 	"context"
-	_ "embed"
+	_ "embed" // challenge formatting with a comment here
 
 	"gopkg.in/yaml.v3"
 )
