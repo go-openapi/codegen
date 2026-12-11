@@ -51,6 +51,9 @@ linters:
       min-occurrences: 3
     gocyclo:
       min-complexity: 45
+    exhaustive:
+      default-signifies-exhaustive: true
+      default-case-required: true
   exclusions:
     generated: lax
     presets:
@@ -63,6 +66,9 @@ linters:
       - builtin$
       - examples$
     rules:
+      - linters:
+        - mnd
+        text: "Magic number: (2),"
       - path: mangling/ucd
         linters:
           - mnd
