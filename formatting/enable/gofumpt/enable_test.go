@@ -13,6 +13,7 @@ import (
 
 	"github.com/go-openapi/codegen/formatting"
 	"github.com/go-openapi/codegen/formatting/enable/gofumpt"
+	fumpt "mvdan.cc/gofumpt/format"
 )
 
 // sources holds the Go the tests format. A fixture is a file so that it reads as the Go it is; the
@@ -118,4 +119,17 @@ func format(t *testing.T, src string, opts ...formatting.Option) string {
 	require.NoError(t, err)
 
 	return out.String()
+}
+
+func TestImportComments(t *testing.T) {
+	require.NoError(t, gofumpt.Configure(gofumpt.WithLangVersion("go1.25")))
+
+	out := format(t, source(t, "commented"), formatting.WithGoFumpt())
+
+	assert.Contains(t, out, `"fmt" //nolint:depguard // a directive takes none`)
+	assert.Contains(t, out, `"os"  // like this // strfmt and os are written without a space`)
+
+	gofumpted, err := fumpt.Source([]byte(out), fumpt.Options{LangVersion: "go1.25"})
+	require.NoError(t, err)
+	assert.Equal(t, string(gofumpted), out, "gofumpt must leave the output alone")
 }

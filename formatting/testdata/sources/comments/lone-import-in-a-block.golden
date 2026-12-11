@@ -1,0 +1,7 @@
+package p
+
+import (
+	"fmt" // fmt above
+)
+
+var _ = fmt.Sprint()

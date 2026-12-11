@@ -1,0 +1,13 @@
+package p
+
+// os above
+import "os"
+
+// #include <stdlib.h>
+import "C"
+
+// fmt above
+import "fmt"
+import "bytes"
+
+var _ = fmt.Sprint(os.Args, bytes.MinRead, C.malloc(1))

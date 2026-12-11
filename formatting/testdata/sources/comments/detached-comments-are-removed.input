@@ -1,0 +1,16 @@
+package p
+
+import ( // beside the parenthesis
+	// standard library
+
+	"os"
+	"bytes"
+	"fmt"
+
+	// third parties
+
+	"github.com/go-openapi/strfmt"
+	// after the last import
+)
+
+var _ = fmt.Sprint(os.Args, bytes.MinRead)

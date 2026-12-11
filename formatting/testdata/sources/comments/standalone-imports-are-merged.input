@@ -1,0 +1,16 @@
+package p
+
+// os is first
+import "os"
+
+// embed is needed for go:embed
+import _ "embed" // beside
+
+// dropped with its block
+import (
+	// fmt above
+	"fmt"
+	"bytes" // bytes beside
+)
+
+var _ = fmt.Sprint(os.Args, bytes.MinRead)

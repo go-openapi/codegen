@@ -1,0 +1,11 @@
+package p
+
+import (
+	"os"
+	// above
+	_ "embed" // beside
+	"fmt"
+	"bytes"
+)
+
+var _ = fmt.Sprint(os.Args, bytes.MinRead)

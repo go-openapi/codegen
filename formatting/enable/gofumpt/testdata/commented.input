@@ -1,0 +1,10 @@
+package p
+
+import (
+	"github.com/go-openapi/strfmt"
+	//strfmt and os are written without a space
+	"os" //like this
+	"fmt" //nolint:depguard // a directive takes none
+)
+
+var _ = fmt.Sprint(os.Args, strfmt.Default)

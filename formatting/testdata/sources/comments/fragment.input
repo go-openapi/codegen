@@ -1,0 +1,9 @@
+import (
+	"os"
+	// fmt above
+	"fmt" // beside
+	"bytes" // bytes
+)
+
+// V is documented.
+var V = fmt.Sprint(os.Args, bytes.MinRead)
