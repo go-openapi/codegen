@@ -1,0 +1,14 @@
+package p
+
+// time is unused
+import "time" // really
+
+import (
+	"bytes"
+	// strings is unused
+	"strings" // really
+	"fmt"
+	"os"
+)
+
+var _ = fmt.Sprint(os.Args, bytes.MinRead)

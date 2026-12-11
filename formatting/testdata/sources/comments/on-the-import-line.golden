@@ -1,0 +1,12 @@
+package p
+
+import (
+	"bytes"   /* bytes */
+	_ "embed" // embed
+	"fmt"
+	"os" // os
+
+	"github.com/go-openapi/strfmt" // strfmt
+)
+
+var _ = fmt.Sprint(os.Args, bytes.MinRead)

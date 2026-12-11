@@ -1,0 +1,14 @@
+package p
+
+// the imports of this file
+import (
+	"os"
+	"fmt"
+)
+
+// dropped with its block
+import (
+	"bytes"
+)
+
+var _ = fmt.Sprint(os.Args, bytes.MinRead)

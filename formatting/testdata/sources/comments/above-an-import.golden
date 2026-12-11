@@ -1,0 +1,12 @@
+package p
+
+import (
+	"bytes"
+	_ "embed" // embed is needed for go:embed
+	"fmt"     // fmt is above the first group
+	"os"
+
+	"github.com/go-openapi/strfmt" // strfmt registers the formats
+)
+
+var _ = fmt.Sprint(os.Args, bytes.MinRead)

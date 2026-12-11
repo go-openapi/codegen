@@ -165,15 +165,16 @@ func formatWith(src []byte, mode parser.Mode) (string, error) {
 		return "", err
 	}
 
-	prune(fset, file, options{forcePruning: true})
-	mergeImports(file)
-	sortImports(fset.File(file.FileStart), file, nil)
-	breaks := groupBreaks(fset, file, nil)
+	comments := takeComments(file)
+	prune(fset, file, options{forcePruning: true}, comments)
+	mergeImports(file, comments)
+	sortImports(fset.File(file.FileStart), file, nil, comments)
+	l := layout{breaks: groupBreaks(file, nil), comments: comments.lines(false)}
 
 	var out bytes.Buffer
 	if adjust != nil {
 		var printed bytes.Buffer
-		spaced := newSpacer(&printed, breaks)
+		spaced := newSpacer(&printed, l)
 		if err := fprint(spaced, fset, file); err != nil {
 			return "", err
 		}
@@ -185,7 +186,7 @@ func formatWith(src []byte, mode parser.Mode) (string, error) {
 		return out.String(), nil
 	}
 
-	spaced := newSpacer(&out, breaks)
+	spaced := newSpacer(&out, l)
 	if err := fprint(spaced, fset, file); err != nil {
 		return "", err
 	}

@@ -1,0 +1,19 @@
+package p
+
+import (
+	"unsafe"
+
+	// detached
+
+	// #include <stdlib.h>
+	"C"
+)
+
+import (
+	"os"
+	// fmt above
+	"fmt"
+	"bytes"
+)
+
+var _ = fmt.Sprint(os.Args, bytes.MinRead, unsafe.Pointer(C.malloc(1)))

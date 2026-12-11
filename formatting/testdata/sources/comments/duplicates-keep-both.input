@@ -1,0 +1,13 @@
+package p
+
+import (
+	// bytes one
+	"bytes" // same
+	"os"
+
+	// bytes two
+	"bytes" // same
+	"fmt"
+)
+
+var _ = fmt.Sprint(os.Args, bytes.MinRead)

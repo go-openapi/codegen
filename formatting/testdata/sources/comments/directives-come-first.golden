@@ -1,0 +1,10 @@
+package p
+
+import (
+	"bytes"
+	_ "embed" //nolint:revive // the reason // beside // why it is here
+	"fmt"     //nolint:depguard // allowed here // above
+	"os"
+)
+
+var _ = fmt.Sprint(os.Args, bytes.MinRead)
