@@ -1,4 +1,4 @@
-github.com/go-openapi/swag/pools v0.29.3 h1:EPno+8co2WEVgXxplC1DDLVHKZ5KJIWBVTz2wf7psgc=
-github.com/go-openapi/swag/pools v0.29.3/go.mod h1:sha8gSzKH7U9rGlVpkKQzlicApUrxNsCzxGxzcFWpbs=
-github.com/go-openapi/testify/v2 v2.8.2 h1:CD2nIL/Nl3FK4XAxfC2qdZR3mSF+8XalXE4P7KAsLt0=
-github.com/go-openapi/testify/v2 v2.8.2/go.mod h1:4gUN8jC+RqOE2qjW/vDmfyTvl5BCht4qL7oca0odrak=
+github.com/go-openapi/swag/pools v0.30.1 h1:00ZEaej3/9N4/srlMFUwYBONKjMXTQ0PmLf5VpU9z0c=
+github.com/go-openapi/swag/pools v0.30.1/go.mod h1:aerMtbNdZjcmPcZpAWMcxbmfGYyUSEoqbXcmzbcBe34=
+github.com/go-openapi/testify/v2 v2.9.0 h1:X2gpUXz8bLQdeaXm+SHwbdl5T/YoecPEM3YQYmSXL0A=
+github.com/go-openapi/testify/v2 v2.9.0/go.mod h1:4gUN8jC+RqOE2qjW/vDmfyTvl5BCht4qL7oca0odrak=
