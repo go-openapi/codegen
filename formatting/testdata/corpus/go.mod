@@ -10,6 +10,6 @@ module github.com/go-openapi/codegen/formatting/testdata/corpus
 go 1.26.0
 
 require (
-	github.com/go-openapi/swag/conv v0.30.1
+	github.com/go-openapi/swag/conv v0.31.0
 	gopkg.in/yaml.v3 v3.0.1
 )
