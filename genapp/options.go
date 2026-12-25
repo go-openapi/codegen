@@ -4,6 +4,7 @@
 package genapp
 
 import (
+	"io/fs"
 	"path/filepath"
 	"strings"
 
@@ -23,6 +24,7 @@ type (
 		importsReporters []ImportsReporter
 		skipFormat       bool
 		skipFormatFunc   func(target string) bool
+		modes            modes
 	}
 )
 
@@ -187,6 +189,15 @@ func applyWithDefaults(opts []Option) options {
 		o = apply(o)
 	}
 
+	defaults := defaultModes()
+	if o.modes.dir == 0 {
+		o.modes.dir = defaults.dir
+	}
+
+	if o.modes.file == 0 {
+		o.modes.file = defaults.file
+	}
+
 	if o.skipFormatFunc == nil {
 		o.skipFormatFunc = func(target string) bool {
 			return !strings.EqualFold(filepath.Ext(target), ".go")
@@ -194,4 +205,32 @@ func applyWithDefaults(opts []Option) options {
 	}
 
 	return o
+}
+
+// WithFileMode sets the mode [GoGenApp.RenderFile] and [GoGenApp.InitModule] create files with.
+//
+// The default is 0o644. The mode goes through the umask, as for [os.OpenFile], so a umask of 0o022
+// leaves 0o644 as is and a umask of 0o077 gives 0o600. Only the permission bits count; zero keeps the
+// default.
+//
+// A file the app replaces gets the mode afresh: the new content goes to a new file, renamed over
+// the old one.
+func WithFileMode(mode fs.FileMode) Option {
+	return func(o options) options {
+		o.modes.file = mode.Perm()
+
+		return o
+	}
+}
+
+// WithDirMode sets the mode the app creates directories with, the output path included.
+//
+// The default is 0o755. The mode goes through the umask, as for [os.MkdirAll]. A directory that
+// exists keeps its mode. Only the permission bits count; zero keeps the default.
+func WithDirMode(mode fs.FileMode) Option {
+	return func(o options) options {
+		o.modes.dir = mode.Perm()
+
+		return o
+	}
 }

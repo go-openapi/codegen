@@ -94,16 +94,18 @@ More general guidelines are available [here][contributing-doc-site].
 
 * `mangling`: stable API.
   * Next: backport a reduced version of `inflect` to support English pluralization of single words.
-  * _Future/Maybe_ - Leads for future enhancements, but no immediat plans:
+  * _Future/Maybe_ - Leads for future enhancements, but no immediate plans:
     * improve unicode transliteration (greek is not bad, but cyrillic is not really good)
     * unicode transliteration for CJK Han and Korean Hangul (help needed)
     * kit to build custom transformers
 
 * `formatting`: stable API. No immediate plans.
 * `funcmaps`: stable API. New funcmap bundles to be added, possibly the current go-swagger one.
-* `genapp`: stable API. No immediate plans.
+* `genapp`: stable API.
+  * Next: `go-swagger` replaces its own template renderer with `genapp`: `RenderFile`, `RenderBytes`,
+    `PackagePath`, `InitModule` and `TidyModule`.
 * `templates-repo`: stable API. No immediate plans.
-* [] `gentesting`: test utilities to runn blackbox tests on generated code. New library to be added.
+* [] `gentesting`: test utilities to run black-box tests on generated code. New library to be added.
 
 ## Change log
 

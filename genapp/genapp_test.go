@@ -292,3 +292,300 @@ func TestNew(t *testing.T) {
 		assert.Contains(t, found, "modelsNested")
 	})
 }
+
+func TestRenderFileUnformatted(t *testing.T) {
+	t.Parallel()
+
+	t.Run("should write the file as rendered", func(t *testing.T) {
+		t.Parallel()
+
+		dir := t.TempDir()
+		app := newApp(t, genapp.WithOutputPath(dir))
+
+		require.NoError(t, app.RenderFile("broken.go", "broken", pet, genapp.Unformatted(true)),
+			"Go that does not parse is written, not rejected")
+
+		written, err := os.ReadFile(filepath.Join(dir, "broken.go"))
+		require.NoError(t, err)
+		assert.Contains(t, string(written), "func Broken( {")
+		assert.FileNotExists(t, filepath.Join(dir, "broken.go.unformatted"), "there was no format to fail")
+	})
+
+	t.Run("should hold for its own call only", func(t *testing.T) {
+		t.Parallel()
+
+		dir := t.TempDir()
+
+		var reported []string
+		app := newApp(t,
+			genapp.WithOutputPath(dir),
+			genapp.WithImportsReporter(func(template string, _ *formatting.ImportsReport) {
+				reported = append(reported, template)
+			}),
+		)
+
+		require.NoError(t, app.RenderFile("raw/pet.go", "model", pet, genapp.Unformatted(true)))
+		require.NoError(t, app.RenderFile("formatted/pet.go", "model", pet))
+
+		raw, err := os.ReadFile(filepath.Join(dir, "raw", "pet.go"))
+		require.NoError(t, err)
+		formatted, err := os.ReadFile(filepath.Join(dir, "formatted", "pet.go"))
+		require.NoError(t, err)
+
+		assert.NotEqual(t, string(formatted), string(raw), "the template output is not gofmt-clean")
+		assert.Equal(t, []string{"model"}, reported, "only the formatted file is reported")
+	})
+
+	t.Run("should write to Render's writer as rendered", func(t *testing.T) {
+		t.Parallel()
+
+		var reported []string
+		app := newApp(t,
+			genapp.WithImportsReporter(func(template string, _ *formatting.ImportsReport) {
+				reported = append(reported, template)
+			}),
+		)
+
+		var broken bytes.Buffer
+		require.NoError(t, app.Render(&broken, "broken", pet, genapp.Unformatted(true)),
+			"Go that does not parse is written, not rejected")
+		assert.Contains(t, broken.String(), "func Broken( {")
+
+		var raw, formatted bytes.Buffer
+		require.NoError(t, app.Render(&raw, "model", pet, genapp.Unformatted(true)))
+		require.NoError(t, app.Render(&formatted, "model", pet))
+
+		assert.NotEqual(t, formatted.String(), raw.String(), "the template output is not gofmt-clean")
+		assert.Equal(t, []string{"model"}, reported, "only the formatted render is reported")
+	})
+
+	t.Run("should ignore KeepExisting in Render", func(t *testing.T) {
+		t.Parallel()
+
+		var out bytes.Buffer
+		require.NoError(t, newApp(t).Render(&out, "model", pet, genapp.KeepExisting(true), nil))
+		assert.NotEmpty(t, out.String())
+	})
+
+	t.Run("should format with Unformatted(false), and let the last option win", func(t *testing.T) {
+		t.Parallel()
+
+		app := newApp(t)
+
+		var formatted, notSkipped, lastWins bytes.Buffer
+		require.NoError(t, app.Render(&formatted, "model", pet))
+		require.NoError(t, app.Render(&notSkipped, "model", pet, genapp.Unformatted(false)))
+		require.NoError(t, app.Render(&lastWins, "model", pet, genapp.Unformatted(true), genapp.Unformatted(false)))
+
+		assert.Equal(t, formatted.String(), notSkipped.String())
+		assert.Equal(t, formatted.String(), lastWins.String())
+	})
+
+	t.Run("should skip a nil option", func(t *testing.T) {
+		t.Parallel()
+
+		dir := t.TempDir()
+		require.NoError(t, newApp(t, genapp.WithOutputPath(dir)).RenderFile("pet.go", "model", pet, nil))
+		assert.FileExists(t, filepath.Join(dir, "pet.go"))
+	})
+}
+
+func TestRenderBytes(t *testing.T) {
+	t.Parallel()
+
+	t.Run("should return what RenderFile writes", func(t *testing.T) {
+		t.Parallel()
+
+		dir := t.TempDir()
+		app := newApp(t, genapp.WithOutputPath(dir))
+
+		for _, call := range []struct {
+			target, template string
+			opts             []genapp.FileOption
+		}{
+			{target: "models/pet.go", template: "model"},
+			{target: "README.md", template: "readme"},
+			{target: "raw/pet.go", template: "model", opts: []genapp.FileOption{genapp.Unformatted(true)}},
+		} {
+			produced, err := app.RenderBytes(call.target, call.template, pet, call.opts...)
+			require.NoError(t, err)
+
+			require.NoError(t, app.RenderFile(call.target, call.template, pet, call.opts...))
+			written, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(call.target)))
+			require.NoError(t, err)
+
+			assert.Equal(t, string(written), string(produced), "%s", call.target)
+		}
+	})
+
+	t.Run("should write nothing", func(t *testing.T) {
+		t.Parallel()
+
+		out := filepath.Join(t.TempDir(), "gen")
+
+		produced, err := newApp(t, genapp.WithOutputPath(out)).RenderBytes("models/pet.go", "model", pet)
+		require.NoError(t, err)
+		assert.NotEmpty(t, produced)
+
+		assert.DirNotExists(t, out, "not even the output path")
+	})
+
+	t.Run("should reject the targets RenderFile rejects", func(t *testing.T) {
+		t.Parallel()
+
+		app := newApp(t)
+
+		for _, target := range []string{"", "../pet.go", "/abs/pet.go", "."} {
+			_, err := app.RenderBytes(target, "model", pet)
+			require.Error(t, err, "%q", target)
+			assert.ErrorIs(t, err, genapp.ErrGenApp)
+		}
+	})
+
+	t.Run("should return no bytes when the format fails", func(t *testing.T) {
+		t.Parallel()
+
+		produced, err := newApp(t).RenderBytes("broken.go", "broken", pet)
+
+		require.Error(t, err)
+		assert.Nil(t, produced)
+		assert.Contains(t, err.Error(), `"broken.go"`, "the error names the target")
+	})
+
+	t.Run("should report the imports of a formatted file", func(t *testing.T) {
+		t.Parallel()
+
+		var reported []string
+		app := newApp(t, genapp.WithImportsReporter(func(template string, _ *formatting.ImportsReport) {
+			reported = append(reported, template)
+		}))
+
+		_, err := app.RenderBytes("pet.go", "model", pet)
+		require.NoError(t, err)
+		_, err = app.RenderBytes("README.md", "readme", pet)
+		require.NoError(t, err)
+
+		assert.Equal(t, []string{"model"}, reported)
+	})
+
+	t.Run("should return bytes the next render does not reuse", func(t *testing.T) {
+		t.Parallel()
+
+		app := newApp(t)
+
+		first, err := app.RenderBytes("pet.go", "model", pet)
+		require.NoError(t, err)
+		kept := string(first)
+
+		_, err = app.RenderBytes("README.md", "readme", pet)
+		require.NoError(t, err)
+
+		assert.Equal(t, kept, string(first), "the result is a copy, not the pooled buffer")
+	})
+}
+
+func TestKeepExisting(t *testing.T) {
+	t.Parallel()
+
+	t.Run("should write a target that is absent", func(t *testing.T) {
+		t.Parallel()
+
+		dir := t.TempDir()
+		require.NoError(t, newApp(t, genapp.WithOutputPath(dir)).RenderFile("pet.go", "model", pet, genapp.KeepExisting(true)))
+
+		entries, err := os.ReadDir(dir)
+		require.NoError(t, err)
+		require.Len(t, entries, 1, "no temporary file is left beside the target")
+		assert.Equal(t, "pet.go", entries[0].Name())
+	})
+
+	t.Run("should overwrite with KeepExisting(false), and let the last option win", func(t *testing.T) {
+		t.Parallel()
+
+		for _, opts := range [][]genapp.FileOption{
+			{genapp.KeepExisting(false)},
+			{genapp.KeepExisting(true), genapp.KeepExisting(false)},
+		} {
+			dir := t.TempDir()
+			target := filepath.Join(dir, "pet.go")
+			require.NoError(t, os.WriteFile(target, []byte("package edited\n"), 0o600))
+
+			require.NoError(t, newApp(t, genapp.WithOutputPath(dir)).RenderFile("pet.go", "model", pet, opts...))
+
+			written, err := os.ReadFile(target)
+			require.NoError(t, err)
+			assert.NotEqual(t, "package edited\n", string(written))
+		}
+	})
+
+	t.Run("should keep a target that exists, without rendering", func(t *testing.T) {
+		t.Parallel()
+
+		dir := t.TempDir()
+		target := filepath.Join(dir, "configure.go")
+		require.NoError(t, os.WriteFile(target, []byte("package edited\n"), 0o600))
+
+		err := newApp(t, genapp.WithOutputPath(dir)).RenderFile("configure.go", "noSuchTemplate", pet, genapp.KeepExisting(true))
+
+		require.ErrorIs(t, err, genapp.ErrKept, "a missing template would fail, so the template never ran")
+		assert.NotErrorIs(t, err, genapp.ErrGenApp, "keeping a file is no failure")
+
+		kept, readErr := os.ReadFile(target)
+		require.NoError(t, readErr)
+		assert.Equal(t, "package edited\n", string(kept))
+	})
+
+	t.Run("should keep a dangling symbolic link", func(t *testing.T) {
+		t.Parallel()
+
+		dir := t.TempDir()
+		skipWithoutSymlinks(t, dir)
+		require.NoError(t, os.Symlink(filepath.Join(dir, "absent"), filepath.Join(dir, "pet.go")))
+
+		err := newApp(t, genapp.WithOutputPath(dir)).RenderFile("pet.go", "model", pet, genapp.KeepExisting(true))
+
+		require.ErrorIs(t, err, genapp.ErrKept)
+		assert.FileNotExists(t, filepath.Join(dir, "absent"), "nothing was written through the link")
+	})
+
+	t.Run("should look under the output path when WithRoot is set", func(t *testing.T) {
+		t.Parallel()
+
+		root := t.TempDir()
+		out := filepath.Join(root, "gen")
+		require.NoError(t, os.MkdirAll(out, 0o750))
+		require.NoError(t, os.WriteFile(filepath.Join(out, "pet.go"), []byte("package edited\n"), 0o600))
+
+		app := newApp(t, genapp.WithOutputPath(out), genapp.WithRoot(root))
+
+		require.ErrorIs(t, app.RenderFile("pet.go", "model", pet, genapp.KeepExisting(true)), genapp.ErrKept)
+		require.NoError(t, app.RenderFile("other.go", "model", pet, genapp.KeepExisting(true)))
+	})
+
+	t.Run("should apply to RenderBytes", func(t *testing.T) {
+		t.Parallel()
+
+		dir := t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "pet.go"), []byte("package edited\n"), 0o600))
+		app := newApp(t, genapp.WithOutputPath(dir))
+
+		produced, err := app.RenderBytes("pet.go", "model", pet, genapp.KeepExisting(true))
+		require.ErrorIs(t, err, genapp.ErrKept)
+		assert.Nil(t, produced)
+
+		produced, err = app.RenderBytes("other.go", "model", pet, genapp.KeepExisting(true))
+		require.NoError(t, err)
+		assert.NotEmpty(t, produced)
+	})
+
+	t.Run("should find nothing under a missing output path, and create nothing", func(t *testing.T) {
+		t.Parallel()
+
+		out := filepath.Join(t.TempDir(), "gen")
+
+		produced, err := newApp(t, genapp.WithOutputPath(out)).RenderBytes("pet.go", "model", pet, genapp.KeepExisting(true))
+		require.NoError(t, err)
+		assert.NotEmpty(t, produced)
+		assert.DirNotExists(t, out)
+	})
+}
