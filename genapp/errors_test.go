@@ -87,6 +87,22 @@ func TestErrorsWrapOnce(t *testing.T) {
 			},
 		},
 		{
+			name: "a target rendered to bytes does not format",
+			call: func(t *testing.T) error {
+				_, err := newApp(t).RenderBytes("broken.go", "broken", pet)
+
+				return err
+			},
+		},
+		{
+			name: "a target rendered to bytes climbs out",
+			call: func(t *testing.T) error {
+				_, err := newApp(t).RenderBytes("../pet.go", "model", pet)
+
+				return err
+			},
+		},
+		{
 			name: "a file target names no template",
 			call: func(t *testing.T) error {
 				return newApp(t, genapp.WithOutputPath(t.TempDir())).RenderFile("pet.go", "noSuchTemplate", pet)

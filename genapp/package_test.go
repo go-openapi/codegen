@@ -230,6 +230,41 @@ func TestPackagePathUnderGopath(t *testing.T) {
 		assert.Equal(t, "example.com/modernised", pkg, "the go.mod decides, as it does for the go command")
 	})
 
+	t.Run("should follow a symbolic link on the way to the output path", func(t *testing.T) {
+		gopath := t.TempDir()
+		t.Setenv("GOPATH", gopath)
+
+		legacy := filepath.Join(gopath, "src", "example.com", "legacy")
+		require.NoError(t, os.MkdirAll(filepath.Join(legacy, "pkg"), 0o750))
+
+		elsewhere := t.TempDir()
+		skipWithoutSymlinks(t, elsewhere)
+		alias := filepath.Join(elsewhere, "alias")
+		require.NoError(t, os.Symlink(legacy, alias))
+
+		pkg, err := newApp(t, genapp.WithOutputPath(filepath.Join(alias, "pkg"))).PackagePath()
+
+		require.NoError(t, err)
+		assert.Equal(t, "example.com/legacy/pkg", pkg, "the output path resolves into GOPATH/src")
+	})
+
+	t.Run("should follow a symbolic link in GOPATH", func(t *testing.T) {
+		resolved := t.TempDir()
+		skipWithoutSymlinks(t, resolved)
+
+		gopath := filepath.Join(t.TempDir(), "gopath")
+		require.NoError(t, os.Symlink(resolved, gopath))
+		t.Setenv("GOPATH", gopath)
+
+		out := filepath.Join(resolved, "src", "example.com", "legacy", "pkg")
+		require.NoError(t, os.MkdirAll(out, 0o750))
+
+		pkg, err := newApp(t, genapp.WithOutputPath(out)).PackagePath()
+
+		require.NoError(t, err)
+		assert.Equal(t, "example.com/legacy/pkg", pkg, "GOPATH resolves to the tree the output path names")
+	})
+
 	t.Run("should not name GOPATH/src itself", func(t *testing.T) {
 		gopath := t.TempDir()
 		t.Setenv("GOPATH", gopath)
@@ -263,5 +298,94 @@ func TestPackagePathUnderGopath(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.True(t, required, "the path has a name, and still needs a go.mod to build")
+	})
+}
+
+func TestModuleLookupWithoutApp(t *testing.T) {
+	t.Parallel()
+
+	t.Run("should answer as the methods do", func(t *testing.T) {
+		t.Parallel()
+
+		root := t.TempDir()
+		writeModule(t, root, "example.com/petstore")
+		out := filepath.Join(root, "gen", "models")
+
+		app := newApp(t, genapp.WithOutputPath(out))
+
+		viaAppPath, viaAppDir, err := app.EnclosingModule()
+		require.NoError(t, err)
+		modulePath, moduleDir, err := genapp.EnclosingModule(out)
+		require.NoError(t, err)
+		assert.Equal(t, viaAppPath, modulePath)
+		assert.Equal(t, viaAppDir, moduleDir)
+
+		viaAppPkg, err := app.PackagePath()
+		require.NoError(t, err)
+		pkg, err := genapp.PackagePath(out)
+		require.NoError(t, err)
+		assert.Equal(t, viaAppPkg, pkg)
+		assert.Equal(t, "example.com/petstore/gen/models", pkg)
+
+		required, err := genapp.ModuleRequired(out)
+		require.NoError(t, err)
+		assert.False(t, required)
+	})
+
+	t.Run("should answer for a directory that does not exist yet", func(t *testing.T) {
+		t.Parallel()
+
+		root := t.TempDir()
+		writeModule(t, root, "example.com/petstore")
+
+		pkg, err := genapp.PackagePath(filepath.Join(root, "not", "yet"))
+		require.NoError(t, err)
+		assert.Equal(t, "example.com/petstore/not/yet", pkg)
+	})
+
+	t.Run("should report a directory outside every module", func(t *testing.T) {
+		t.Parallel()
+
+		dir := t.TempDir()
+
+		_, _, err := genapp.EnclosingModule(dir)
+		require.Error(t, err)
+		assert.ErrorIs(t, err, genapp.ErrNoModule)
+
+		required, err := genapp.ModuleRequired(dir)
+		require.NoError(t, err)
+		assert.True(t, required)
+	})
+
+	t.Run("should report a broken go.mod", func(t *testing.T) {
+		t.Parallel()
+
+		root := t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"), []byte("go 1.25.0\n"), 0o600))
+
+		_, err := genapp.PackagePath(root)
+		require.Error(t, err)
+		assert.ErrorIs(t, err, genapp.ErrGenApp)
+
+		_, err = genapp.ModuleRequired(root)
+		require.Error(t, err)
+	})
+}
+
+func TestEnclosingModuleSkipsWhatIsNotAFile(t *testing.T) {
+	t.Parallel()
+
+	t.Run("should pass over a directory named go.mod", func(t *testing.T) {
+		t.Parallel()
+
+		root := t.TempDir()
+		writeModule(t, root, "example.com/petstore")
+
+		out := filepath.Join(root, "gen")
+		require.NoError(t, os.MkdirAll(filepath.Join(out, "go.mod"), 0o750))
+
+		modulePath, _, err := genapp.EnclosingModule(out)
+		require.NoError(t, err)
+		assert.Equal(t, "example.com/petstore", modulePath, "the go command reads no module from a directory")
 	})
 }

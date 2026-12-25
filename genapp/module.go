@@ -34,7 +34,7 @@ const goModFile = "go.mod"
 // InitModule needs no [GoGenApp]. Use [GoGenApp.InitModule] to write into the app's output path,
 // confined by [WithRoot].
 func InitModule(dir string, opts ...ModOption) error {
-	return initModule("", dir, opts)
+	return initModule("", dir, defaultModes(), opts)
 }
 
 // InitModule writes a go.mod in the output path, as the package function [InitModule] does in a
@@ -42,11 +42,11 @@ func InitModule(dir string, opts ...ModOption) error {
 //
 // The write is confined by [WithRoot] when it is set, like every write of a [GoGenApp].
 func (g *GoGenApp) InitModule(opts ...ModOption) error {
-	return initModule(g.root, g.outputPath, opts)
+	return initModule(g.root, g.outputPath, g.modes, opts)
 }
 
 // initModule writes the go.mod in output, confined to rootDir. See [openRoot].
-func initModule(rootDir, output string, opts []ModOption) error {
+func initModule(rootDir, output string, created modes, opts []ModOption) error {
 	o, err := applyModWithDefaults(opts)
 	if err != nil {
 		return err
@@ -57,7 +57,7 @@ func initModule(rootDir, output string, opts []ModOption) error {
 		return err
 	}
 
-	root, down, err := openRoot(rootDir, output)
+	root, down, err := openRoot(rootDir, output, created.dir)
 	if err != nil {
 		return err
 	}
@@ -75,12 +75,12 @@ func initModule(rootDir, output string, opts []ModOption) error {
 	}
 
 	if down != "." {
-		if err := root.MkdirAll(down, dirPerm); err != nil {
+		if err := root.MkdirAll(down, created.dir); err != nil {
 			return fmt.Errorf("cannot create the module directory %q: %w: %w", output, err, ErrGenApp)
 		}
 	}
 
-	return writeModFile(written, content)
+	return writeModFile(written, content, created.file)
 }
 
 // writeModFile writes a go.mod through a temporary file, then renames.
@@ -88,8 +88,8 @@ func initModule(rootDir, output string, opts []ModOption) error {
 // It writes through a temporary file and renames, as [GoGenApp.RenderFile] does, so a go.mod
 // appears whole or not at all, and a symbolic link standing at the path is removed rather than
 // written through.
-func writeModFile(d destination, content []byte) (err error) {
-	temporary, temporaryRel, err := createTemp(d.root, d.dir(), goModFile)
+func writeModFile(d destination, content []byte, mode fs.FileMode) (err error) {
+	temporary, temporaryRel, err := createTemp(d.root, d.dir(), goModFile, mode)
 	if err != nil {
 		return fmt.Errorf("cannot create a temporary file for %q: %w: %w", d.target, err, ErrGenApp)
 	}
