@@ -83,6 +83,112 @@ func initModule(rootDir, output string, created modes, opts []ModOption) error {
 	return writeModFile(written, content, created.file)
 }
 
+// EditModule changes the go.mod in dir, as "go mod edit" would.
+//
+// It applies only the options passed: [WithRequire] adds a requirement or sets its version,
+// [WithReplace] adds a replace directive, and [WithModulePath], [WithGoVersion] and [WithToolchain]
+// change their directive. Everything else in the file stays. It runs no command:
+//
+//	err := genapp.EditModule("./gen",
+//		genapp.WithRequire("github.com/go-openapi/strfmt", "v0.24.0", false),
+//		genapp.WithReplace("example.com/models", "../models", ""),
+//	)
+//
+// dir must hold a go.mod: EditModule creates nothing, and returns [fs.ErrNotExist] when it is missing.
+// The file is written back through a temporary file and renamed, as [InitModule] writes it, with the
+// mode of a new file.
+//
+// EditModule needs no [GoGenApp]. Use [GoGenApp.EditModule] to edit the go.mod in the app's output
+// path, confined by [WithRoot].
+func EditModule(dir string, opts ...ModOption) error {
+	return editModule("", dir, defaultModes(), opts)
+}
+
+// EditModule changes the go.mod in the output path, as the package function [EditModule] does in a
+// directory.
+func (g *GoGenApp) EditModule(opts ...ModOption) error {
+	return editModule(g.root, g.outputPath, g.modes, opts)
+}
+
+// editModule edits the go.mod in output, confined to rootDir. See [openRoot].
+func editModule(rootDir, output string, created modes, opts []ModOption) error {
+	o := applyModOptions(modOptions{}, opts)
+	if err := o.check(); err != nil {
+		return err
+	}
+
+	if output == "" {
+		output = "."
+	}
+
+	// checked before openRoot, which creates a missing output path
+	if err := checkModulePresent(output); err != nil {
+		return err
+	}
+
+	root, down, err := openRoot(rootDir, output, created.dir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+
+	edited := destination{
+		root:      root,
+		rel:       filepath.Join(down, goModFile),
+		target:    filepath.Join(output, goModFile),
+		displayed: filepath.Join(output, goModFile),
+	}
+
+	content, err := root.ReadFile(edited.rel)
+	if err != nil {
+		return fmt.Errorf("cannot read %q: %w: %w", edited.displayed, err, ErrGenApp)
+	}
+
+	file, err := modfile.Parse(edited.displayed, content, nil)
+	if err != nil {
+		return fmt.Errorf("cannot parse %q: %w: %w", edited.displayed, err, ErrGenApp)
+	}
+
+	if err := applyEdits(file, o); err != nil {
+		return fmt.Errorf("cannot edit %q: %w", edited.displayed, err)
+	}
+
+	file.Cleanup()
+
+	return writeModFile(edited, modfile.Format(file.Syntax), created.file)
+}
+
+// applyEdits applies to file the directives set in o.
+func applyEdits(file *modfile.File, o modOptions) error {
+	if o.modulePath != "" {
+		if err := file.AddModuleStmt(o.modulePath); err != nil {
+			return fmt.Errorf("cannot declare module %q: %w: %w", o.modulePath, err, ErrGenApp)
+		}
+	}
+
+	if o.goVersion != "" {
+		if err := file.AddGoStmt(o.goVersion); err != nil {
+			return fmt.Errorf("cannot declare go %q: %w: %w", o.goVersion, err, ErrGenApp)
+		}
+	}
+
+	if o.toolchain != "" {
+		if err := file.AddToolchainStmt(o.toolchain); err != nil {
+			return fmt.Errorf("cannot declare toolchain %q: %w: %w", o.toolchain, err, ErrGenApp)
+		}
+	}
+
+	for _, required := range o.requires {
+		if err := file.AddRequire(required.path, required.version); err != nil {
+			return fmt.Errorf("cannot require %q %q: %w: %w", required.path, required.version, err, ErrGenApp)
+		}
+	}
+
+	markIndirect(file, o.requires)
+
+	return addReplaces(file, o.replaces)
+}
+
 // writeModFile writes a go.mod through a temporary file, then renames.
 //
 // It writes through a temporary file and renames, as [GoGenApp.RenderFile] does, so a go.mod
@@ -162,30 +268,46 @@ func buildModFile(o modOptions) ([]byte, error) {
 
 	markIndirect(file, o.requires)
 
+	if err := addReplaces(file, o.replaces); err != nil {
+		return nil, err
+	}
+
 	file.Cleanup()
 
 	return modfile.Format(file.Syntax), nil
 }
 
-// markIndirect puts the "// indirect" comment on the requirements the caller declared as such.
+// addReplaces adds the replace directives declared with [WithReplace].
+func addReplaces(file *modfile.File, replaces []replacement) error {
+	for _, replaced := range replaces {
+		if err := file.AddReplace(replaced.oldPath, "", replaced.newPath, replaced.newVersion); err != nil {
+			return fmt.Errorf("cannot replace %q with %q: %w: %w", replaced.oldPath, replaced.newPath, err, ErrGenApp)
+		}
+	}
+
+	return nil
+}
+
+// markIndirect sets the "// indirect" comment of each requirement declared with [WithRequire] to
+// what the caller declared, and leaves the other requirements alone.
 //
 // modfile carries the flag on the parsed rule rather than taking it when a requirement is added, so
 // the requirements are matched back by path.
 func markIndirect(file *modfile.File, declared []requirement) {
-	indirect := make(map[string]bool, len(declared))
+	if len(declared) == 0 {
+		return
+	}
 
+	indirect := make(map[string]bool, len(declared))
 	for _, required := range declared {
-		if required.indirect {
-			indirect[required.path] = true
-		}
+		indirect[required.path] = required.indirect
 	}
 
 	for _, required := range file.Require {
-		if indirect[required.Mod.Path] {
-			required.Indirect = true
-			file.SetRequire(file.Require)
-
-			break
+		if marked, ok := indirect[required.Mod.Path]; ok {
+			required.Indirect = marked
 		}
 	}
+
+	file.SetRequire(file.Require)
 }

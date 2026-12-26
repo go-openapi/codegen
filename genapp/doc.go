@@ -139,6 +139,11 @@
 //
 //	err := genapp.InitModule("./gen", genapp.WithModulePath("example.com/petstore/gen"))
 //
+// [EditModule] changes a go.mod that exists, as "go mod edit" would, with the same options. Use it to
+// pin a requirement, or to point a module at a local copy with [WithReplace], before tidying:
+//
+//	err := genapp.EditModule("./gen", genapp.WithReplace("example.com/models", "../models", ""))
+//
 // [GoGenApp.TidyModule] runs "go mod tidy", and is the one thing here that needs a Go toolchain:
 //
 //	err := app.TidyModule(ctx, genapp.WithTidyGoVersion("1.25.0"))
