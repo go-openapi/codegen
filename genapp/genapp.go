@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/go-openapi/swag/pools/shared"
 
@@ -78,6 +79,13 @@ func (g *GoGenApp) Templates() *repo.Repository {
 // A template rendering Go that does not parse leaves w untouched: the formatter reads the whole
 // source before it writes anything.
 func (g *GoGenApp) Render(w io.Writer, name string, data any, opts ...FileOption) error {
+	unformatted := g.skipFormat || applyFileOptions(opts).unformatted
+
+	formatOptions, err := g.fileFormatOptions(unformatted)
+	if err != nil {
+		return err
+	}
+
 	rendered := shared.BorrowBuffer()
 	defer shared.RedeemBuffer(rendered)
 
@@ -85,7 +93,7 @@ func (g *GoGenApp) Render(w io.Writer, name string, data any, opts ...FileOption
 		return err
 	}
 
-	if g.skipFormat || applyFileOptions(opts).unformatted {
+	if unformatted {
 		if _, err := w.Write(rendered.Bytes()); err != nil {
 			return fmt.Errorf("cannot write rendered %q: %w: %w", name, err, ErrGenApp)
 		}
@@ -93,7 +101,7 @@ func (g *GoGenApp) Render(w io.Writer, name string, data any, opts ...FileOption
 		return nil
 	}
 
-	return g.format(w, name, rendered)
+	return g.format(w, name, rendered, formatOptions)
 }
 
 // RenderFile executes a template and writes the result to target, under the output path.
@@ -118,6 +126,13 @@ func (g *GoGenApp) RenderFile(target, name string, data any, opts ...FileOption)
 
 	file := applyFileOptions(opts)
 	if err := g.checkKept(target, cleaned, file); err != nil {
+		return err
+	}
+
+	file.unformatted = file.unformatted || g.skipsFormat(cleaned)
+
+	formatOptions, err := g.fileFormatOptions(file.unformatted)
+	if err != nil {
 		return err
 	}
 
@@ -147,7 +162,7 @@ func (g *GoGenApp) RenderFile(target, name string, data any, opts ...FileOption)
 		}
 	}
 
-	return g.writeFile(written, name, rendered, file)
+	return g.writeFile(written, name, rendered, file, formatOptions)
 }
 
 // RenderBytes executes a template and returns what [GoGenApp.RenderFile] would write to target,
@@ -174,6 +189,13 @@ func (g *GoGenApp) RenderBytes(target, name string, data any, opts ...FileOption
 		return nil, err
 	}
 
+	unformatted := file.unformatted || g.skipsFormat(cleaned)
+
+	formatOptions, err := g.fileFormatOptions(unformatted)
+	if err != nil {
+		return nil, err
+	}
+
 	rendered := shared.BorrowBuffer()
 	defer shared.RedeemBuffer(rendered)
 
@@ -181,14 +203,14 @@ func (g *GoGenApp) RenderBytes(target, name string, data any, opts ...FileOption
 		return nil, err
 	}
 
-	if file.unformatted || g.skipsFormat(cleaned) {
+	if unformatted {
 		return bytes.Clone(rendered.Bytes()), nil
 	}
 
 	formatted := shared.BorrowBuffer()
 	defer shared.RedeemBuffer(formatted)
 
-	if err := g.format(formatted, name, rendered); err != nil {
+	if err := g.format(formatted, name, rendered, formatOptions); err != nil {
 		return nil, fmt.Errorf("cannot render %q: %w", target, err)
 	}
 
@@ -268,8 +290,8 @@ func dumpUnformatted(d destination, file *os.File, temporary string, rendered *b
 //
 // The formatter keeps every import it cannot name. The report lists their paths, ready for
 // [github.com/go-openapi/codegen/formatting/resolve].
-func (g *GoGenApp) format(w io.Writer, name string, rendered *bytes.Buffer) error {
-	report, err := formatting.Format(w, rendered, g.formatOptions...)
+func (g *GoGenApp) format(w io.Writer, name string, rendered *bytes.Buffer, formatOptions []formatting.Option) error {
+	report, err := formatting.Format(w, rendered, formatOptions...)
 	if err != nil {
 		return fmt.Errorf("template %q rendered Go that does not format: %w: %w", name, err, ErrGenApp)
 	}
@@ -282,7 +304,11 @@ func (g *GoGenApp) format(w io.Writer, name string, rendered *bytes.Buffer) erro
 }
 
 // writeFile writes the target through a temporary file in the same directory, then renames.
-func (g *GoGenApp) writeFile(d destination, name string, rendered *bytes.Buffer, file fileOptions) (err error) {
+//
+// file.unformatted holds the choice of [GoGenApp.RenderFile]: the call, [WithSkipFormat] or [WithSkipFormatFunc].
+func (g *GoGenApp) writeFile(
+	d destination, name string, rendered *bytes.Buffer, file fileOptions, formatOptions []formatting.Option,
+) (err error) {
 	temporary, temporaryRel, err := createTemp(d.root, d.dir(), filepath.Base(d.rel), g.modes.file)
 	if err != nil {
 		return fmt.Errorf("cannot create a temporary file for %q: %w: %w", d.target, err, ErrGenApp)
@@ -299,11 +325,11 @@ func (g *GoGenApp) writeFile(d destination, name string, rendered *bytes.Buffer,
 		_ = d.root.Remove(temporaryRel)
 	}()
 
-	if file.unformatted || g.skipsFormat(d.target) {
+	if file.unformatted {
 		if _, err = temporary.Write(rendered.Bytes()); err != nil {
 			return fmt.Errorf("cannot write %q: %w: %w", d.target, err, ErrGenApp)
 		}
-	} else if formatErr := g.format(temporary, name, rendered); formatErr != nil {
+	} else if formatErr := g.format(temporary, name, rendered, formatOptions); formatErr != nil {
 		keep = true
 		err = dumpUnformatted(d, temporary, temporaryRel, rendered, formatErr)
 
@@ -319,4 +345,27 @@ func (g *GoGenApp) writeFile(d destination, name string, rendered *bytes.Buffer,
 	}
 
 	return commit(d, temporaryRel)
+}
+
+// fileFormatOptions returns the options to format one file with: those of [WithFormatOptions], then
+// the group of [WithPackageImportGroup]. It returns nil for a file left unformatted.
+//
+// The package path is resolved for each file, so the app keeps no state between calls. It costs a
+// walk up the directories for a go.mod, about 26 µs for a target three levels below it.
+func (g *GoGenApp) fileFormatOptions(unformatted bool) ([]formatting.Option, error) {
+	if unformatted {
+		return nil, nil
+	}
+
+	if !g.packageGroup {
+		return g.formatOptions, nil
+	}
+
+	packagePath, err := g.PackagePath()
+	if err != nil {
+		return nil, fmt.Errorf("cannot group the imports of the output path %q: %w", g.outputPath, err)
+	}
+
+	// clipped, so that concurrent calls never append to a shared backing array
+	return append(slices.Clip(g.formatOptions), formatting.WithImportGroups(packagePath)), nil
 }

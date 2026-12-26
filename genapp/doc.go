@@ -63,6 +63,10 @@
 // Pass [Unformatted] to [GoGenApp.Render], [GoGenApp.RenderFile] or [GoGenApp.RenderBytes] to skip formatting for
 // one call, for instance for a generator with different settings from one template to the next.
 //
+// Pass [WithPackageImportGroup] to group the imports of the output path's module without knowing its
+// import path at [New]: the app resolves it with [GoGenApp.PackagePath] for each file it formats, so a
+// generator may build the app first, then call [GoGenApp.InitModule].
+//
 // # Writing outside the output path
 //
 // [GoGenApp.RenderFile] writes only under the output path. It returns an error for:
