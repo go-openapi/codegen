@@ -21,6 +21,7 @@ type (
 		outputPath       string
 		root             string
 		formatOptions    []formatting.Option
+		packageGroup     bool
 		importsReporters []ImportsReporter
 		skipFormat       bool
 		skipFormatFunc   func(target string) bool
@@ -106,6 +107,41 @@ func WithRoot(dir string) Option {
 func WithFormatOptions(opts ...formatting.Option) Option {
 	return func(o options) options {
 		o.formatOptions = append(o.formatOptions, opts...)
+
+		return o
+	}
+}
+
+// WithPackageImportGroup groups the imports of the output path's module after the groups set by
+// [WithFormatOptions], as [formatting.WithImportGroups] would with the result of
+// [GoGenApp.PackagePath].
+//
+// The app calls PackagePath for every file it formats, so a go.mod written by [GoGenApp.InitModule]
+// after [New] applies to the next file:
+//
+//	app, err := genapp.New(
+//		genapp.WithTemplates(templates),
+//		genapp.WithOutputPath("./gen"),
+//		genapp.WithFormatOptions(formatting.WithImportGroups("github.com/go-openapi")),
+//		genapp.WithPackageImportGroup(true),
+//	)
+//	if err != nil {
+//		return err
+//	}
+//
+//	if err := app.InitModule(genapp.WithModulePath("example.com/petstore")); err != nil {
+//		return err
+//	}
+//
+// The imports of a file under "./gen" then come in four groups: the standard library,
+// github.com/go-openapi, example.com/petstore, then the rest.
+//
+// When PackagePath fails, as with [ErrNoModule], a file that the app would format fails with that
+// error, before its template runs, and nothing is written. A file left unformatted needs no
+// package path.
+func WithPackageImportGroup(enabled bool) Option {
+	return func(o options) options {
+		o.packageGroup = enabled
 
 		return o
 	}

@@ -1,0 +1,11 @@
+{{- /* one import per group: standard library, go-openapi, the module of the output path, the rest */ -}}
+package {{ .Package }}
+
+import (
+"golang.org/x/text/language"
+	"{{ .Local }}"
+"github.com/go-openapi/strfmt"
+	"fmt"
+)
+
+var _ = fmt.Sprint(inner.X, strfmt.Date{}, language.English)
