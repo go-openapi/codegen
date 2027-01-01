@@ -4,11 +4,11 @@
 
 | Total Contributors | Total Contributions |
 | --- | --- |
-| 31  | 306  |
+| 31  | 336  |
 
 | Username | All Time Contribution Count | All Commits |
 | --- | --- | --- |
-| @fredbi | 177 | <https://github.com/go-openapi/codegen/commits?author=fredbi> |
+| @fredbi | 207 | <https://github.com/go-openapi/codegen/commits?author=fredbi> |
 | @casualjim | 72 | <https://github.com/go-openapi/codegen/commits?author=casualjim> |
 | @pieter-lazzaro | 10 | <https://github.com/go-openapi/codegen/commits?author=pieter-lazzaro> |
 | @youyuanwu | 8 | <https://github.com/go-openapi/codegen/commits?author=youyuanwu> |
