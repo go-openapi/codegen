@@ -1,5 +1,5 @@
-github.com/go-openapi/inflect v1.0.1 h1:gqN2BW4CxqueOg9FO861a592OZKBNJ7GV1XE+gDI1DU=
-github.com/go-openapi/inflect v1.0.1/go.mod h1:lxYFcPUUAw+O6UXnm1tPRgWDTLnH/Rwz4xdKInO0ccA=
+github.com/go-openapi/inflect v1.0.2 h1:OxVGVQSQcSj2AzfUw4b0UEGjS5SzWtfs30ttXIHIgUI=
+github.com/go-openapi/inflect v1.0.2/go.mod h1:lxYFcPUUAw+O6UXnm1tPRgWDTLnH/Rwz4xdKInO0ccA=
 github.com/go-openapi/swag/conv v0.31.0 h1:QLGtOhf92pJIiKinVcHLiXJlDCxuXM+5tKxzyYmRwCw=
 github.com/go-openapi/swag/conv v0.31.0/go.mod h1:Xi6Ldq13GYlZPVAWY0T4HkVJ838WWiSC7CKDn4Vx7T0=
 github.com/go-openapi/swag/pools v0.31.0 h1:IFWLxMVNZaaqPaZ+hBOFqoGncjVThdssBQ1KMl7cVPc=
